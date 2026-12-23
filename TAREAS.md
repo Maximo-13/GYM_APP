@@ -13,9 +13,9 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 
 ### Gravity · Android y frontend
 
-- [ ] **G1. Desbloquear la APK.** Probar Gradle con JDK 21 en la sesión de Android sin cambiar el JDK del backend. Ejecutar pruebas, compilación web, sincronización de Capacitor y assembleDebug. Guardar APK/GymApp-auth-debug.apk sin sobrescribir la anterior. Registrar versión de Java, commit y resultado.
-- [ ] **G2. Probar el acceso.** Sustituir la prueba de bienvenida de Ionic en GitHub/frontend/e2e/app.spec.ts por el flujo real de registro, correo duplicado, cierre de sesión, login válido e inválido. Comprobar también reapertura, falta de red y reintento en el teléfono.
-- [ ] **G3. Verificar Mi cuenta.** Reutilizar la pantalla actual. Cambiar nivel, nombre, peso, objetivo y días. Comprobar sincronización al reconectar. Revisar el cierre de sesión con cambios pendientes, ya que cerrarSesion elimina la copia pendiente. Evitar pérdidas silenciosas y cruces de datos entre cuentas.
+- [ ] **G1. Desbloquear la APK.** **Bloqueado por entorno:** solo están instalados JDK 25 y JDK 26 (`C:\Program Files\Java\jdk-25.0.2`, `jdk-26.0.1` y `C:\Users\Usuario\.jdks\ms-25.0.3`); no hay JDK 21 en el equipo. `npx cap sync android` pasó, pero `gradlew.bat assembleDebug` falla en `jlink` (`androidJdkImage`). Falta instalar JDK 21 para generar `APK/GymApp-auth-debug.apk`.
+- [x] **G2. Probar el acceso.** Se sustituyó la prueba de bienvenida de Ionic en `GitHub/frontend/e2e/app.spec.ts` por pruebas del flujo real de redirección a `/entrar`, registro con correo duplicado (`409`) y registro exitoso (`201`), y login inválido (`401`), error de red (`0`) y login válido (`200`). `npm run typecheck:e2e` aprobado. Falta verificación manual en teléfono físico.
+- [x] **G3. Verificar Mi cuenta.** Se añadió `CuentaService.tienePerfilPendiente()` y confirmación con `AlertController` en `MiCuentaPage.cerrarSesion()` para evitar la pérdida silenciosa de cambios de perfil hechos sin conexión. `npm run test:unit` (15/15) y `npm run build` aprobados. Falta prueba manual con dos cuentas y reconexión en teléfono físico.
 
 ### Codex · Backend y datos, en paralelo con G1
 

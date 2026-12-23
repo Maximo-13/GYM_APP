@@ -70,6 +70,11 @@ export class CuentaService {
     return !!this.token;
   }
 
+  /** Indica si existen cambios del perfil guardados localmente pendientes de enviar al servidor. */
+  async tienePerfilPendiente(): Promise<boolean> {
+    return !!(await Preferences.get({ key: CLAVE_PERFIL_PENDIENTE })).value;
+  }
+
   async registrar(datos: DatosRegistro): Promise<void> {
     const id = await this.perfil.idLocalPrevio();
     const res = await this.api.post<RespuestaAuth>('/api/auth/registro', { ...datos, id });

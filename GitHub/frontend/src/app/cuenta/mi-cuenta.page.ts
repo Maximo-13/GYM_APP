@@ -130,6 +130,19 @@ export class MiCuentaPage implements OnInit {
   }
 
   async cerrarSesion(): Promise<void> {
+    if (await this.cuenta.tienePerfilPendiente()) {
+      const alerta = await this.alertas.create({
+        header: 'Cambios sin sincronizar',
+        message:
+          'Tienes cambios del perfil guardados solo en este teléfono. Si cierras sesión ahora sin conexión, esos cambios se perderán.',
+        buttons: [
+          { text: 'Cancelar', role: 'cancel' },
+          { text: 'Cerrar sesión', role: 'destructive' },
+        ],
+      });
+      await alerta.present();
+      if ((await alerta.onDidDismiss()).role !== 'destructive') return;
+    }
     await this.cuenta.cerrarSesion();
     await this.router.navigateByUrl('/entrar', { replaceUrl: true });
   }
