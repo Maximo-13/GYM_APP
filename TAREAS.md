@@ -20,7 +20,8 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 ### Codex · Backend y datos, en paralelo con G1
 
 - [x] **C1. Validar dos cuentas.** AuthControllerTest comprueba aislamiento, persistencia al volver a entrar y rechazo de un JWT caducado en consulta y edición. Pasaron las 16 pruebas con MySQL.
-- [ ] **C2. Preparar la sincronización de rutinas.** Comparar SQLite y MySQL. Documentar antes de implementar el contrato de lectura y escritura por cuenta, UUID, orden de ejercicios, borrados, conflictos y reintentos. Acordar con Gravity los ejemplos de petición y respuesta.
+- [x] **C2. Preparar la sincronización de rutinas.** [Contrato y ejemplos para Gravity](GitHub/RUTINAS.md) documentados. API implementada y migración V6 aplicada en Wamp. Pasaron las 20 pruebas, incluidas cuatro de rutinas con MySQL.
+- [ ] **G4. Integrar rutinas después de G1–G3.** Revisar el contrato con Codex, persistir versiones y cambios pendientes por cuenta en SQLite y verificar dos instalaciones. Al consultar, editar o eliminar localmente por UUID, filtrar también por usuario. Probar reconexión, conflictos y borrados sin perder las sesiones.
 
 ### Comprobación conjunta
 

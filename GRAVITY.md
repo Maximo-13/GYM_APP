@@ -2,6 +2,8 @@
 
 Consulta primero el [plan compartido](TAREAS.md). Continúa con G1, G2 y G3 en ese orden. El encargo original se conserva como referencia.
 
+Para G4 revisa el [contrato de sincronización de rutinas](GitHub/RUTINAS.md). Confirma que los ejemplos encajan con SQLite y registra cualquier diferencia antes de integrar. La API usa versiones por rutina y devuelve los borrados en el listado.
+
 Trabaja solo en `GitHub/frontend` con Angular, Ionic y Capacitor. Codex se ocupa del backend y de MySQL. Prioriza el flujo funcional. Deja el rediseño global, Google y el análisis de video para otra etapa.
 
 ## Qué reutilizar
