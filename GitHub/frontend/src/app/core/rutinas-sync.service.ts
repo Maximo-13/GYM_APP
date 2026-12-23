@@ -33,6 +33,16 @@ export type EstadoSyncRutinas =
   | 'conflicto'
   | 'error';
 
+export interface ConflictoRutina {
+  id: string;
+  nombre: string;
+  eliminadaLocal: boolean;
+  eliminadaRemota: boolean;
+  nombreRemoto: string;
+  versionRemota: number;
+  error: string | null;
+}
+
 export interface ResultadoSyncRutinas {
   estado: EstadoSyncRutinas;
   aplicadas: number;
@@ -135,6 +145,37 @@ export class RutinasSyncService {
     this.conflictos.set(Number(fila?.conf ?? 0));
   }
 
+  /** Lista los conflictos pendientes de la cuenta actual (incluidas rutinas borradas en local). */
+  async listarConflictos(): Promise<ConflictoRutina[]> {
+    const usuarioId = this.perfil.perfil()?.id;
+    if (!usuarioId) return [];
+    const filas = await this.db.consultar<{
+      id: string;
+      nombre: string;
+      deleted_at: string | null;
+      sync_conflicto_json: string;
+      sync_error: string | null;
+    }>(
+      `SELECT id, nombre, deleted_at, sync_conflicto_json, sync_error
+         FROM rutina
+        WHERE usuario_id = ? AND sync_conflicto_json IS NOT NULL
+        ORDER BY updated_at DESC`,
+      [usuarioId],
+    );
+    return filas.map((f) => {
+      const remota = JSON.parse(f.sync_conflicto_json) as RutinaRemota;
+      return {
+        id: f.id,
+        nombre: f.nombre,
+        eliminadaLocal: !!f.deleted_at,
+        eliminadaRemota: !!remota.eliminada,
+        nombreRemoto: remota.nombre,
+        versionRemota: remota.version,
+        error: f.sync_error,
+      };
+    });
+  }
+
   /** Resolución de conflicto 1: descartar el borrador local y aplicar la versión del servidor. */
   async aceptarRemota(rutinaId: string): Promise<void> {
     const usuarioId = this.usuarioIdActual();
@@ -158,6 +199,9 @@ export class RutinasSyncService {
     if (!fila?.sync_conflicto_json) return;
     const remota = JSON.parse(fila.sync_conflicto_json) as RutinaRemota;
     const operacion: 'PUT' | 'DELETE' = fila.deleted_at ? 'DELETE' : 'PUT';
+    if (remota.eliminada && operacion === 'PUT') {
+      throw new Error('Esta rutina fue eliminada definitivamente en el servidor. Guarda una copia nueva o acepta la eliminación.');
+    }
     await this.db.ejecutar(
       `UPDATE rutina
           SET version = ?,
@@ -302,7 +346,10 @@ export class RutinasSyncService {
         }
         if (e instanceof ErrorApi && e.status === 409) {
           conflictos += 1;
-          await this.registrarConflicto(ctx, fila.id, e.message);
+          const corte = await this.registrarConflicto(ctx, fila.id, e.message);
+          if (corte) {
+            return this.manejarErrorGlobal(corte, aplicadas, enviadas, conflictos, errores);
+          }
           continue;
         }
         errores += 1;
@@ -447,22 +494,31 @@ export class RutinasSyncService {
     return true;
   }
 
-  private async registrarConflicto(ctx: ContextoSync, rutinaId: string, mensajeError: string): Promise<void> {
+  private async registrarConflicto(
+    ctx: ContextoSync,
+    rutinaId: string,
+    mensajeError: string,
+  ): Promise<ErrorApi | null> {
     try {
       const remota = await this.api.get<RutinaRemota>(`/api/rutinas/${rutinaId}`, ctx.token);
-      if (!this.cuenta.sesionCoincide(ctx)) return;
+      if (!this.cuenta.sesionCoincide(ctx)) return null;
       await this.db.ejecutar(
         'UPDATE rutina SET sync_conflicto_json = ?, sync_error = ? WHERE id = ? AND usuario_id = ?',
         [JSON.stringify(remota), mensajeError, rutinaId, ctx.usuarioId],
       );
+      return null;
     } catch (e) {
-      if (!this.cuenta.sesionCoincide(ctx)) return;
+      if (!this.cuenta.sesionCoincide(ctx)) return null;
+      if (e instanceof ErrorApi && (e.status === 0 || e.status === 401)) {
+        return e;
+      }
       const msg = e instanceof Error ? e.message : mensajeError;
       await this.db.ejecutar('UPDATE rutina SET sync_error = ? WHERE id = ? AND usuario_id = ?', [
         msg,
         rutinaId,
         ctx.usuarioId,
       ]);
+      return null;
     }
   }
 

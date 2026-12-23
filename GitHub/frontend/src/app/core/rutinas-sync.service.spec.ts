@@ -481,4 +481,53 @@ describe('RutinasService y RutinasSyncService (G4)', () => {
     activarUsuario(USUARIO_A, 'token-a', 3);
     expect((await rutinas.obtener(RUTINA_1))?.nombre).toBe('Local pendiente de A');
   });
+
+  it('impide sobrescribir una rutina eliminada en servidor y permite listar conflictos de borrado local', async () => {
+    await rutinas.guardar({
+      id: RUTINA_1,
+      nombre: 'Editada local',
+      dia_semana: 1,
+      ejercicios: [{ id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null }],
+    });
+
+    const remotaEliminada: RutinaRemota = {
+      id: RUTINA_1,
+      version: 3,
+      eliminada: true,
+      nombre: 'Editada local',
+      diaSemana: 1,
+      orden: 0,
+      ejercicios: [],
+    };
+
+    apiMock.get.mockResolvedValueOnce([]);
+    apiMock.put.mockRejectedValueOnce(new ErrorApi(409, 'Eliminada en servidor'));
+    apiMock.get.mockResolvedValueOnce(remotaEliminada);
+    expect((await sync.sincronizar()).estado).toBe('conflicto');
+
+    const lista = await sync.listarConflictos();
+    expect(lista).toHaveLength(1);
+    expect(lista[0].eliminadaRemota).toBe(true);
+    expect(lista[0].eliminadaLocal).toBe(false);
+    await expect(sync.sobrescribirConLocal(RUTINA_1)).rejects.toThrow();
+
+    const copiaId = await sync.guardarCopiaLocal(RUTINA_1);
+    expect(await rutinas.obtener(RUTINA_1)).toBeNull();
+    expect((await rutinas.obtener(copiaId))?.nombre).toBe('Editada local (copia)');
+  });
+
+  it('corta la sincronización si falla GET de detalle tras un 409 por red o sesión', async () => {
+    await rutinas.guardar({
+      id: RUTINA_1,
+      nombre: 'Local',
+      dia_semana: 1,
+      ejercicios: [{ id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null }],
+    });
+
+    apiMock.get.mockResolvedValueOnce([]);
+    apiMock.put.mockRejectedValueOnce(new ErrorApi(409, 'Conflicto'));
+    apiMock.get.mockRejectedValueOnce(new ErrorApi(401, 'Expirada'));
+
+    expect((await sync.sincronizar()).estado).toBe('sin_autorizacion');
+  });
 });

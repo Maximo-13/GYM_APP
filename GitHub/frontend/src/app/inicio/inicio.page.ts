@@ -18,7 +18,7 @@ import {
   type ViewWillEnter,
 } from '@ionic/angular';
 
-import { RutinasSyncService } from '../core/rutinas-sync.service';
+import { type ConflictoRutina, RutinasSyncService } from '../core/rutinas-sync.service';
 import { DIAS_SEMANA, type RutinaResumen, RutinasService } from '../core/rutinas.service';
 import { SesionesService } from '../core/sesiones.service';
 
@@ -59,6 +59,7 @@ export class InicioPage implements ViewWillEnter {
   readonly syncMensaje = this.rutinasSync.mensaje;
   readonly syncPendientes = this.rutinasSync.pendientes;
   readonly syncConflictos = this.rutinasSync.conflictos;
+  readonly conflictosDetalle = signal<ConflictoRutina[]>([]);
 
   /** 1 = lunes … 7 = domingo, como en la base de datos. */
   readonly hoy = ((new Date().getDay() + 6) % 7) + 1;
@@ -74,14 +75,26 @@ export class InicioPage implements ViewWillEnter {
     await this.cargarLocal();
   }
 
+  async aceptarRemota(id: string): Promise<void> {
+    await this.rutinasSync.aceptarRemota(id);
+    await this.cargarLocal();
+  }
+
+  async reintentarBorradoLocal(id: string): Promise<void> {
+    await this.rutinasSync.sobrescribirConLocal(id);
+    await this.sincronizar();
+  }
+
   private async cargarLocal(): Promise<void> {
-    const [rutinas, enCurso] = await Promise.all([
+    const [rutinas, enCurso, conflictosDetalle] = await Promise.all([
       this.rutinasService.listar(),
       this.sesiones.enCurso(),
+      this.rutinasSync.listarConflictos(),
       this.rutinasSync.refrescarContadores(),
     ]);
     this.rutinas.set(rutinas);
     this.enCurso.set(enCurso);
+    this.conflictosDetalle.set(conflictosDetalle);
     this.cargado.set(true);
   }
 

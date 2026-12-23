@@ -39,13 +39,28 @@
     <ion-card-content>
       <p>
         @if (syncConflictos() > 0) {
-          Tienes {{ syncConflictos() }} rutina(s) con cambios en conflicto. Abre la rutina para elegir versión.
+          Tienes {{ syncConflictos() }} rutina(s) con cambios en conflicto.
         } @else if (syncMensaje()) {
           {{ syncMensaje() }}
         } @else {
           Tienes {{ syncPendientes() }} rutina(s) pendiente(s) de sincronizar.
         }
       </p>
+      @for (c of conflictosDetalle(); track c.id) {
+      <div style="margin-top: 8px">
+        <p>
+          <strong>{{ c.nombre }}</strong>
+          @if (c.eliminadaLocal) { · Eliminada localmente (conflicto con servidor) }
+          @else if (c.eliminadaRemota) { · Eliminada en otro dispositivo }
+        </p>
+        @if (c.eliminadaLocal) {
+        <ion-button fill="outline" size="small" (click)="aceptarRemota(c.id)">Conservar del servidor</ion-button>
+        <ion-button fill="outline" size="small" color="danger" (click)="reintentarBorradoLocal(c.id)">Confirmar eliminación</ion-button>
+        } @else {
+        <ion-button fill="outline" size="small" [routerLink]="['/rutina', c.id]">Resolver conflicto</ion-button>
+        }
+      </div>
+      }
       <ion-button fill="clear" size="small" [disabled]="syncEstado() === 'sincronizando'" (click)="sincronizar()">
         Reintentar sincronización
       </ion-button>

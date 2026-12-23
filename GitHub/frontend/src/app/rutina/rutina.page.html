@@ -17,12 +17,20 @@
 
   @if (tieneConflicto()) {
   <div class="ion-padding" style="border-bottom: 1px solid var(--ion-color-step-150)">
+    @if (remotaEliminada()) {
+    <p><strong>Conflicto de sincronización:</strong> esta rutina fue eliminada definitivamente en otro dispositivo.</p>
+    } @else {
     <p><strong>Conflicto de sincronización:</strong> esta rutina también cambió en otro dispositivo.</p>
+    }
     @if (syncError()) {
     <p>{{ syncError() }}</p>
     }
-    <ion-button expand="block" fill="outline" (click)="usarVersionServidor()">Usar versión del servidor</ion-button>
+    <ion-button expand="block" fill="outline" (click)="usarVersionServidor()">
+      {{ remotaEliminada() ? 'Aceptar eliminación' : 'Usar versión del servidor' }}
+    </ion-button>
+    @if (!remotaEliminada()) {
     <ion-button expand="block" fill="outline" (click)="conservarMisCambios()">Conservar mis cambios</ion-button>
+    }
     <ion-button expand="block" fill="clear" (click)="guardarCopia()">Guardar copia nueva</ion-button>
   </div>
   } @else if (syncError()) {

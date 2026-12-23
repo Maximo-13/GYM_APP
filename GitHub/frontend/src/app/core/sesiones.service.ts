@@ -68,20 +68,31 @@ export class SesionesService {
 
   /** Empieza una sesión copiando los ejercicios y series objetivo de la rutina (o vacía). */
   async iniciar(rutinaId: string | null): Promise<string> {
+    const usuarioId = this.usuarioId;
+    if (rutinaId) {
+      const [rutina] = await this.db.consultar<{ id: string }>(
+        'SELECT id FROM rutina WHERE id = ? AND usuario_id = ? AND deleted_at IS NULL',
+        [rutinaId, usuarioId],
+      );
+      if (!rutina) throw new Error('La rutina seleccionada no existe o no pertenece a tu cuenta');
+    }
     const t = ahora();
     const sesionId = nuevoId();
     const set: capSQLiteSet[] = [
       {
         statement:
           'INSERT INTO sesion (id, usuario_id, rutina_id, inicio, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-        values: [sesionId, this.usuarioId, rutinaId, t, t, t],
+        values: [sesionId, usuarioId, rutinaId, t, t, t],
       },
     ];
     if (rutinaId) {
       const plan = await this.db.consultar<{ ejercicio_id: string; series_objetivo: number | null }>(
-        `SELECT ejercicio_id, series_objetivo FROM rutina_ejercicio
-          WHERE rutina_id = ? AND deleted_at IS NULL ORDER BY orden`,
-        [rutinaId],
+        `SELECT re.ejercicio_id, re.series_objetivo
+           FROM rutina_ejercicio re
+           JOIN rutina r ON r.id = re.rutina_id
+          WHERE re.rutina_id = ? AND r.usuario_id = ? AND re.deleted_at IS NULL
+          ORDER BY re.orden`,
+        [rutinaId, usuarioId],
       );
       plan.forEach((p, orden) =>
         set.push(...this.sentenciasEjercicio(sesionId, p.ejercicio_id, orden, p.series_objetivo, t)),
@@ -94,9 +105,9 @@ export class SesionesService {
   async obtener(id: string): Promise<Sesion | null> {
     const [s] = await this.db.consultar<Omit<Sesion, 'ejercicios' | 'tonelaje_anterior'>>(
       `SELECT s.id, s.rutina_id, r.nombre AS rutina, s.inicio, s.fin
-         FROM sesion s LEFT JOIN rutina r ON r.id = s.rutina_id
-        WHERE s.id = ? AND s.deleted_at IS NULL`,
-      [id],
+         FROM sesion s LEFT JOIN rutina r ON r.id = s.rutina_id AND r.usuario_id = s.usuario_id
+        WHERE s.id = ? AND s.usuario_id = ? AND s.deleted_at IS NULL`,
+      [id, this.usuarioId],
     );
     if (!s) return null;
 
@@ -182,9 +193,9 @@ export class SesionesService {
     if (!sesion.rutina_id) return null;
     const [v] = await this.db.consultar<{ tonelaje_kg: number }>(
       `SELECT tonelaje_kg FROM v_volumen_sesion
-        WHERE rutina_id = ? AND sesion_id <> ? AND inicio < ?
+        WHERE usuario_id = ? AND rutina_id = ? AND sesion_id <> ? AND inicio < ?
         ORDER BY inicio DESC LIMIT 1`,
-      [sesion.rutina_id, sesion.id, sesion.inicio],
+      [this.usuarioId, sesion.rutina_id, sesion.id, sesion.inicio],
     );
     return v?.tonelaje_kg ?? null;
   }

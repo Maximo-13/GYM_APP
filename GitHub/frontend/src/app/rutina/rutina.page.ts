@@ -25,6 +25,7 @@ import {
 import { SelectorEjerciciosComponent } from '../compartido/selector-ejercicios.component';
 import type { EjercicioResumen } from '../core/ejercicios.service';
 import { RutinasSyncService } from '../core/rutinas-sync.service';
+import type { RutinaRemota } from '../core/rutinas-sync.service';
 import { DIAS_SEMANA, type Rutina, type RutinaEjercicio, RutinasService } from '../core/rutinas.service';
 
 /** Crear o editar una rutina: nombre, día y ejercicios en orden con sus series objetivo (RF-08). */
@@ -71,6 +72,7 @@ export class RutinaPage implements OnInit {
   readonly guardando = signal(false);
   readonly error = signal<string | null>(null);
   readonly tieneConflicto = signal(false);
+  readonly remotaEliminada = signal(false);
   readonly syncError = signal<string | null>(null);
   private rutinaId = '';
   private orden = 0;
@@ -93,6 +95,8 @@ export class RutinaPage implements OnInit {
     this.dia.set(r.dia_semana);
     this.ejercicios.set(r.ejercicios);
     this.tieneConflicto.set(!!r.sync_conflicto_json);
+    const remota = r.sync_conflicto_json ? (JSON.parse(r.sync_conflicto_json) as RutinaRemota) : null;
+    this.remotaEliminada.set(!!remota?.eliminada);
     this.syncError.set(r.sync_error ?? null);
   }
 
@@ -155,13 +159,21 @@ export class RutinaPage implements OnInit {
 
   async usarVersionServidor(): Promise<void> {
     await this.rutinasSync.aceptarRemota(this.rutinaId);
+    if (this.remotaEliminada()) {
+      await this.router.navigateByUrl('/inicio', { replaceUrl: true });
+      return;
+    }
     await this.cargarRutina(this.rutinaId);
   }
 
   async conservarMisCambios(): Promise<void> {
-    await this.rutinasSync.sobrescribirConLocal(this.rutinaId);
-    void this.rutinasSync.sincronizar();
-    await this.router.navigateByUrl('/inicio', { replaceUrl: true });
+    try {
+      await this.rutinasSync.sobrescribirConLocal(this.rutinaId);
+      void this.rutinasSync.sincronizar();
+      await this.router.navigateByUrl('/inicio', { replaceUrl: true });
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'No se pudieron conservar tus cambios sobre este UUID');
+    }
   }
 
   async guardarCopia(): Promise<void> {
