@@ -24,11 +24,12 @@ export class EntrarPage {
 
   async entrar(): Promise<void> {
     if (this.cargando()) return;
-    if (!this.email.trim() || !this.password) {
+    const email = this.email.trim();
+    if (!email || !this.password) {
       this.error.set('Escribe tu correo y tu contraseña');
       return;
     }
-    await this.intentar('correo', () => this.cuenta.entrar(this.email, this.password));
+    await this.intentar('correo', () => this.cuenta.entrar(email, this.password));
   }
 
   async google(): Promise<void> {

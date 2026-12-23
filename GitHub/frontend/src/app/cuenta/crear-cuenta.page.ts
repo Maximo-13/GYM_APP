@@ -45,9 +45,12 @@ export class CrearCuentaPage {
 
   /** Valida en el teléfono lo mismo que el servidor, para avisar sin esperar a la red. */
   private validar(): string | null {
-    if (!this.nombre.trim()) return 'Escribe tu nombre';
+    const nombre = this.nombre.trim();
+    if (!nombre) return 'Escribe tu nombre';
+    if (nombre.length > 100) return 'El nombre no puede superar los 100 caracteres';
     if (!EMAIL.test(this.email.trim())) return 'El correo no es válido';
     if (this.password.length < 8) return 'La contraseña debe tener al menos 8 caracteres';
+    if (this.password.length > 72) return 'La contraseña no puede superar los 72 caracteres';
     if (!this.nivel()) return 'Elige tu nivel';
     return null;
   }

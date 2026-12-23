@@ -51,10 +51,30 @@ export class ApiService {
     }
 
     const texto = await res.text();
-    const datos = texto ? JSON.parse(texto) : null;
+    let datos: { mensaje?: string } | null = null;
+    if (texto) {
+      try {
+        datos = JSON.parse(texto) as { mensaje?: string };
+      } catch {
+        datos = null;
+      }
+    }
     if (!res.ok) {
-      throw new ErrorApi(res.status, datos?.mensaje ?? `Error del servidor (${res.status})`);
+      throw new ErrorApi(res.status, datos?.mensaje ?? this.mensajePorDefecto(res.status));
     }
     return datos as T;
+  }
+
+  private mensajePorDefecto(status: number): string {
+    switch (status) {
+      case 400:
+        return 'Revisa los datos ingresados e inténtalo de nuevo.';
+      case 401:
+        return 'Correo o contraseña incorrectos.';
+      case 409:
+        return 'Ya existe una cuenta con ese correo.';
+      default:
+        return `Error del servidor (${status})`;
+    }
   }
 }
