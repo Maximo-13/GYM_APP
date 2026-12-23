@@ -14,6 +14,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import com.gymapp.backend.seguridad.TokenService;
+import java.time.Instant;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +42,43 @@ class AuthControllerTest {
 
     @Autowired
     UsuarioRepository usuarios;
+
+    @Autowired
+    JwtEncoder encoder;
+
+    @Test
+    void editarUnaCuentaNoCambiaLaOtraYElPerfilPersisteAlVolverAEntrar() throws Exception {
+        String ana = tokenDeCuentaNueva();
+        String respuesta = mvc.perform(post("/api/auth/registro").contentType(MediaType.APPLICATION_JSON)
+                .content(registro("otra@example.org", "clavePrueba2").replace(ID_TELEFONO, java.util.UUID.randomUUID().toString())))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String otra = "Bearer " + JsonPath.read(respuesta, "$.token");
+        mvc.perform(patch("/api/cuenta/perfil").header("Authorization", ana).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nombre\":\"Ana M.\",\"objetivo\":\"Fuerza\"}")).andExpect(status().isOk());
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(get("/api/cuenta").header("Authorization", otra))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("otra@example.org"))
+                .andExpect(jsonPath("$.nombre").value("Ana")).andExpect(jsonPath("$.objetivo").doesNotExist());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(json("ana@correo.com", "secreta123")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.usuario.nombre").value("Ana M."))
+                .andExpect(jsonPath("$.usuario.objetivo").value("Fuerza"));
+    }
+
+    @Test
+    void rechazaTokenFirmadoPeroCaducadoDeCuentaActiva() throws Exception {
+        tokenDeCuentaNueva();
+        Instant ahora = Instant.now();
+        var claims = JwtClaimsSet.builder().issuer(TokenService.EMISOR).subject(ID_TELEFONO)
+                .issuedAt(ahora.minusSeconds(3600)).expiresAt(ahora.minusSeconds(300)).build();
+        var header = JwsHeader.with(MacAlgorithm.HS256).build();
+        String vencido = "Bearer " + encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        mvc.perform(get("/api/cuenta").header("Authorization", vencido)).andExpect(status().isUnauthorized());
+        mvc.perform(patch("/api/cuenta/perfil").header("Authorization", vencido)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Cambio\"}"))
+                .andExpect(status().isUnauthorized());
+    }
 
     private String registro(String email, String password) {
         return """

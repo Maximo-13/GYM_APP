@@ -19,7 +19,7 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 
 ### Codex · Backend y datos, en paralelo con G1
 
-- [ ] **C1. Validar dos cuentas.** Añadir pruebas de aislamiento entre usuarios, persistencia del perfil tras volver a entrar y rechazo de sesiones caducadas. Comprobar que ningún cambio de la cuenta A afecta a B.
+- [x] **C1. Validar dos cuentas.** AuthControllerTest comprueba aislamiento, persistencia al volver a entrar y rechazo de un JWT caducado en consulta y edición. Pasaron las 16 pruebas con MySQL.
 - [ ] **C2. Preparar la sincronización de rutinas.** Comparar SQLite y MySQL. Documentar antes de implementar el contrato de lectura y escritura por cuenta, UUID, orden de ejercicios, borrados, conflictos y reintentos. Acordar con Gravity los ejemplos de petición y respuesta.
 
 ### Comprobación conjunta
