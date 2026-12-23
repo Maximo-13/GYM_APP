@@ -1,7 +1,11 @@
 package com.gymapp.backend.sesion;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -31,6 +35,52 @@ public class SesionService {
                 String.class, usuario).stream().map(id -> leer(usuario, UUID.fromString(id))).toList();
     }
 
+    @Transactional(readOnly = true)
+    public Pagina paginar(String usuario, int limite, String cursor) {
+        cuenta(usuario, false);
+        if (limite < 1 || limite > 100) throw invalido("El límite debe estar entre 1 y 100");
+
+        String filtro = "";
+        List<Object> parametros = new ArrayList<>();
+        parametros.add(usuario);
+        if (cursor != null) {
+            var posicion = Posicion.leer(cursor);
+            Timestamp inicio = fecha(posicion.inicio());
+            filtro = " AND (inicio < ? OR (inicio = ? AND id > ?))";
+            Collections.addAll(parametros, inicio, inicio, texto(posicion.id()));
+        }
+        parametros.add(limite + 1);
+        var cabeceras = db.query("SELECT * FROM sesion WHERE usuario_id=?" + filtro
+                + " ORDER BY inicio DESC, id ASC LIMIT ?", this::cabecera, parametros.toArray());
+        boolean hayMas = cabeceras.size() > limite;
+        List<Sesion> sesiones = cabeceras.subList(0, Math.min(cabeceras.size(), limite));
+        cargarFilas(sesiones);
+        Sesion ultima = hayMas ? sesiones.getLast() : null;
+        return new Pagina(sesiones, ultima == null ? null : ultima.datos().inicio() + "," + ultima.id());
+    }
+
+    private record Posicion(Instant inicio, UUID id) {
+        private static final Instant INICIO_MINIMO = Instant.parse("1000-01-01T00:00:00Z");
+        private static final Instant LIMITE_SUPERIOR = Instant.parse("+10000-01-01T00:00:00Z");
+
+        static Posicion leer(String cursor) {
+            try {
+                String[] partes = cursor.split(",", -1);
+                if (partes.length == 2) {
+                    Instant inicio = Instant.parse(partes[0]);
+                    UUID id = UUID.fromString(partes[1]);
+                    if (cursor.equals(inicio + "," + id) && inicio.getNano() % 1_000_000 == 0
+                            && !inicio.isBefore(INICIO_MINIMO) && inicio.isBefore(LIMITE_SUPERIOR)) {
+                        return new Posicion(inicio, id);
+                    }
+                }
+            } catch (DateTimeParseException | IllegalArgumentException error) {
+                // El cursor tiene el mismo formato que devuelve la API.
+            }
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Cursor de sesiones inválido");
+        }
+    }
+
     @Transactional(readOnly=true)
     public Sesion obtener(String usuario, UUID id) {
         cuenta(usuario, false);
@@ -38,31 +88,57 @@ public class SesionService {
     }
 
     private Sesion leer(String usuario, UUID id) {
-        var cabeceras = db.query("SELECT * FROM sesion WHERE id=? AND usuario_id=?", (rs, fila) -> {
-            String rutina = rs.getString("rutina_id");
-            var datos = new Datos(rs.getLong("version"), rutina == null ? null : UUID.fromString(rutina),
-                    rs.getTimestamp("inicio").toLocalDateTime().toInstant(java.time.ZoneOffset.UTC),
-                    rs.getTimestamp("fin") == null ? null : rs.getTimestamp("fin").toLocalDateTime().toInstant(java.time.ZoneOffset.UTC),
-                    rs.getObject("energia", Integer.class), rs.getObject("estres", Integer.class),
-                    rs.getObject("alimentacion", Integer.class), rs.getString("notas"), new ArrayList<>());
-            return new Sesion(id, rs.getObject("deleted_at") != null, datos);
-        }, id.toString(), usuario);
+        var cabeceras = db.query("SELECT * FROM sesion WHERE id=? AND usuario_id=?", this::cabecera,
+                id.toString(), usuario);
         if (cabeceras.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Sesión no encontrada");
-        Sesion sesion = cabeceras.getFirst();
-        if (sesion.eliminada()) return sesion;
-        var ejercicios = db.query("SELECT * FROM sesion_ejercicio WHERE sesion_id=? AND deleted_at IS NULL ORDER BY orden,id",
-                (rs, fila) -> new Ejercicio(UUID.fromString(rs.getString("id")),
-                        UUID.fromString(rs.getString("ejercicio_id")), rs.getString("notas"), new ArrayList<>()), id.toString());
-        for (Ejercicio ejercicio : ejercicios) {
-            ejercicio.series().addAll(db.query(
-                    "SELECT * FROM serie WHERE sesion_ejercicio_id=? AND deleted_at IS NULL ORDER BY numero,id",
-                    (rs, fila) -> new Serie(UUID.fromString(rs.getString("id")), rs.getInt("numero"),
-                            rs.getBigDecimal("peso_kg"), rs.getObject("repeticiones", Integer.class),
-                            rs.getObject("rir", Integer.class), rs.getBoolean("completada"), rs.getString("notas")),
-                    ejercicio.id().toString()));
+        cargarFilas(cabeceras);
+        return cabeceras.getFirst();
+    }
+
+    private Sesion cabecera(ResultSet rs, int fila) throws SQLException {
+        String rutina = rs.getString("rutina_id");
+        Timestamp fin = rs.getTimestamp("fin");
+        var datos = new Datos(rs.getLong("version"), rutina == null ? null : UUID.fromString(rutina),
+                rs.getTimestamp("inicio").toLocalDateTime().toInstant(ZoneOffset.UTC),
+                fin == null ? null : fin.toLocalDateTime().toInstant(ZoneOffset.UTC),
+                rs.getObject("energia", Integer.class), rs.getObject("estres", Integer.class),
+                rs.getObject("alimentacion", Integer.class), rs.getString("notas"), new ArrayList<>());
+        return new Sesion(UUID.fromString(rs.getString("id")), rs.getObject("deleted_at") != null, datos);
+    }
+
+    private void cargarFilas(List<Sesion> sesiones) {
+        Map<String, Sesion> activas = new HashMap<>();
+        for (Sesion sesion : sesiones) {
+            if (!sesion.eliminada()) activas.put(texto(sesion.id()), sesion);
         }
-        sesion.datos().ejercicios().addAll(ejercicios);
-        return sesion;
+        if (activas.isEmpty()) return;
+
+        String sql = """
+                SELECT e.sesion_id, e.id AS fila_id, e.ejercicio_id, e.notas AS fila_notas,
+                       s.id AS serie_id, s.numero, s.peso_kg, s.repeticiones, s.rir, s.completada, s.notas
+                FROM sesion_ejercicio e
+                LEFT JOIN serie s ON s.sesion_ejercicio_id=e.id AND s.deleted_at IS NULL
+                WHERE e.deleted_at IS NULL AND e.sesion_id IN (%s)
+                ORDER BY e.sesion_id, e.orden, e.id, s.numero, s.id
+                """.formatted(String.join(",", Collections.nCopies(activas.size(), "?")));
+        db.query(sql, rs -> {
+            Ejercicio ejercicio = null;
+            while (rs.next()) {
+                UUID fila = UUID.fromString(rs.getString("fila_id"));
+                if (ejercicio == null || !ejercicio.id().equals(fila)) {
+                    ejercicio = new Ejercicio(fila, UUID.fromString(rs.getString("ejercicio_id")),
+                            rs.getString("fila_notas"), new ArrayList<>());
+                    activas.get(rs.getString("sesion_id")).datos().ejercicios().add(ejercicio);
+                }
+                String serie = rs.getString("serie_id");
+                if (serie != null) {
+                    ejercicio.series().add(new Serie(UUID.fromString(serie), rs.getInt("numero"),
+                            rs.getBigDecimal("peso_kg"), rs.getObject("repeticiones", Integer.class),
+                            rs.getObject("rir", Integer.class), rs.getBoolean("completada"), rs.getString("notas")));
+                }
+            }
+            return null;
+        }, activas.keySet().toArray());
     }
 
     public Sesion guardar(String usuario, UUID id, Datos datos) {

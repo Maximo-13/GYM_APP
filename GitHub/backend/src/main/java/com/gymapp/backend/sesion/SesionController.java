@@ -33,9 +33,21 @@ public class SesionController {
             @NotNull @Size(max=32768) List<@NotNull @Valid Ejercicio> ejercicios) {}
 
     public record Sesion(UUID id, boolean eliminada, Datos datos) {}
+    public record Pagina(List<Sesion> sesiones, String siguienteCursor) {}
 
-    @GetMapping
+    @GetMapping(params = {"!limite", "!cursor"})
     public List<Sesion> listar(@AuthenticationPrincipal Jwt jwt) { return servicio.listar(jwt.getSubject()); }
+
+    @GetMapping(params = "limite")
+    public Pagina paginar(@AuthenticationPrincipal Jwt jwt, @RequestParam int limite,
+            @RequestParam(required = false) String cursor) {
+        return servicio.paginar(jwt.getSubject(), limite, cursor);
+    }
+
+    @GetMapping(params = {"cursor", "!limite"})
+    public Pagina continuar(@AuthenticationPrincipal Jwt jwt, @RequestParam String cursor) {
+        return servicio.paginar(jwt.getSubject(), 50, cursor);
+    }
 
     @GetMapping("/{id}")
     public Sesion obtener(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {

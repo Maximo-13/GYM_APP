@@ -4,7 +4,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -76,6 +79,67 @@ class SesionControllerTest {
         mvc.perform(get("/api/sesiones").header("Authorization",a))
                 .andExpect(jsonPath("$[0].eliminada").value(true))
                 .andExpect(jsonPath("$[0].datos.ejercicios").isEmpty());
+    }
+
+    @Test
+    void paginaPorInicioYUuidConSeriesYBorradosDeLaCuenta() throws Exception {
+        String t = cuenta(), otra = cuenta();
+        String primero = UUID.randomUUID().toString();
+        var empatados = Stream.of(id, UUID.randomUUID().toString()).sorted().toList();
+        String inicio = "2026-12-23T12:00:00.000Z";
+        String vacia = "{\"version\":0,\"inicio\":\"%s\",\"ejercicios\":[]}";
+        guardar(t, datos(0, 10)).andExpect(status().isOk());
+        String borrada = empatados.stream().filter(clave -> !clave.equals(id)).findFirst().orElseThrow();
+        guardarEn(t, borrada, vacia.formatted(inicio));
+        mvc.perform(delete("/api/sesiones/{id}", borrada).param("version", "1")
+                .header("Authorization", t)).andExpect(status().isOk());
+        guardarEn(t, primero, vacia.formatted("2026-12-23T12:00:00.001Z"));
+        guardarEn(otra, UUID.randomUUID().toString(), vacia.formatted(inicio));
+
+        String cursor = null;
+        for (String clave : List.of(primero, empatados.getFirst(), empatados.getLast())) {
+            var peticion = get("/api/sesiones").param("limite", "1").header("Authorization", t);
+            if (cursor != null) peticion.param("cursor", cursor);
+            var resultado = mvc.perform(peticion).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.sesiones.length()").value(1))
+                    .andExpect(jsonPath("$.sesiones[0].id").value(clave));
+            if (clave.equals(id)) resultado.andExpect(jsonPath("$.sesiones[0].datos.ejercicios[0].series[0].id").value(serie));
+            if (clave.equals(borrada)) resultado.andExpect(jsonPath("$.sesiones[0].eliminada").value(true));
+            cursor = JsonPath.read(resultado.andReturn().getResponse().getContentAsString(), "$.siguienteCursor");
+            if (!clave.equals(empatados.getLast())) assertThat(cursor).isNotNull();
+            if (clave.equals(primero)) {
+                mvc.perform(get("/api/sesiones").param("cursor", cursor).header("Authorization", t))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.sesiones.length()").value(2))
+                        .andExpect(jsonPath("$.sesiones[0].id").value(empatados.getFirst()))
+                        .andExpect(jsonPath("$.sesiones[1].id").value(empatados.getLast()));
+            }
+        }
+        assertThat(cursor).isNull();
+        mvc.perform(get("/api/sesiones").header("Authorization", t))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].id").value(primero))
+                .andExpect(jsonPath("$[1].id").value(empatados.getFirst()))
+                .andExpect(jsonPath("$[2].id").value(empatados.getLast()));
+    }
+
+    @Test
+    void validaPaginacionYDevuelvePaginaVacia() throws Exception {
+        String t = cuenta();
+        for (String limite : List.of("0", "101", "abc")) {
+            mvc.perform(get("/api/sesiones").param("limite", limite).header("Authorization", t))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/sesiones").param("cursor", "incorrecto").header("Authorization", t))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.mensaje").exists());
+        mvc.perform(get("/api/sesiones").param("limite", "100").header("Authorization", t))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.sesiones").isEmpty())
+                .andExpect(jsonPath("$.siguienteCursor").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(get("/api/sesiones").param("limite", "1")).andExpect(status().isUnauthorized());
+    }
+
+    private void guardarEn(String token, String clave, String cuerpo) throws Exception {
+        mvc.perform(put("/api/sesiones/{id}", clave).header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(cuerpo)).andExpect(status().isOk());
     }
 
     @Test

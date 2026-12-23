@@ -7,6 +7,7 @@ Todas las rutas requieren Authorization Bearer con el JWT. El usuario se obtiene
 | Método | Ruta | Uso |
 | --- | --- | --- |
 | GET | /api/sesiones | Listado completo de la cuenta, incluidos borrados |
+| GET | /api/sesiones?limite=50 | Primera página de la cuenta, incluidos borrados |
 | GET | /api/sesiones/{uuid} | Recuperar una sesión completa |
 | PUT | /api/sesiones/{uuid} | Crear o reemplazar el entrenamiento completo |
 | DELETE | /api/sesiones/{uuid}?version=1 | Borrado lógico y respuesta con la nueva versión |
@@ -64,7 +65,15 @@ Un 400 señala datos inválidos. Un 401 requiere volver a iniciar sesión. Un 40
 
 Spring MVC y Jakarta Validation reciben y validan los datos. Spring JDBC guarda cabecera, ejercicios y series en una transacción MySQL. La migración Flyway V7 agrega sesion.version. Las escrituras se serializan por cuenta y verifican la versión antes de modificar el entrenamiento. Se conservan las tablas y UUID existentes.
 
-GET devuelve datos necesarios para reconstruir el historial local y recalcular la comparativa existente. La sincronización móvil, las gráficas y la comprobación entre instalaciones corresponden a la integración de OpenCode. El listado completo es la primera implementación, la paginación queda pendiente para historiales grandes.
+GET devuelve datos necesarios para reconstruir el historial local y recalcular la comparativa existente. La sincronización móvil, las gráficas y la comprobación entre instalaciones corresponden a la integración de OpenCode.
+
+## C7 · Paginación del historial
+
+Solicita `GET /api/sesiones?limite=50` para la primera página. `limite` admite enteros de 1 a 100. La respuesta contiene `sesiones`, un array con la misma estructura que el listado completo, y `siguienteCursor`, un texto o `null` si terminó el recorrido. Envía ese texto tal cual como parámetro `cursor`, codificado para URL. Si solo envías `cursor`, el servidor usa un límite de 50. Un límite o cursor inválido devuelve 400. Sin ambos parámetros, la ruta sigue devolviendo el array completo.
+
+El orden es `inicio` descendente y UUID ascendente para desempatar. Aplica cada página por UUID y versión, incluidas las marcas de borrado. Cada petición lee el estado actual. Si otra instalación escribe mientras se descarga el historial, un alta o una edición de `inicio` puede mover una sesión fuera del tramo pendiente o hacer que vuelva a aparecer. Un nuevo recorrido desde la primera página vuelve a leer el estado actualizado.
+
+Spring JDBC carga las cabeceras de la página y recupera sus ejercicios y series en bloque. Flyway V8 añade el índice MySQL que sigue el orden del recorrido por cuenta.
 
 ## C6 · Verificación
 
