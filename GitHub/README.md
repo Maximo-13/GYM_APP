@@ -95,6 +95,40 @@ Abre http://localhost:4200.
 
 ### Android
 
+#### Live Reload por USB en Windows
+
+La aplicación **Gym App Live** usa un identificador propio, `com.gymapp.registro.live`. Se puede instalar junto a Gym App. Su SQLite y sus preferencias son independientes, pero ambas pueden acceder al mismo backend. Usa una cuenta de prueba.
+
+1. Enciende MySQL de Wamp y Spring Boot en la PC (puerto 8080, JDK 25). Conecta un único Android con cable de datos, habilita la depuración USB y autoriza tu computadora.
+2. Con `APK/GymApp-Live.apk` disponible, abre `Gym-App-Live.cmd` en la raíz del repositorio. Arranca Angular si hace falta, conecta el puerto 8100 con ADB, instala la app Live si falta y la abre. Después de desconectar el USB, vuelve a ejecutar el archivo para restablecer el enlace.
+3. Guarda los cambios de Ionic Angular. La vista se actualiza mientras estén activos el servidor y el enlace USB. Puedes probar la versión web en [localhost](http://127.0.0.1:8100). El proxy de desarrollo envía /api a Spring Boot. No se necesita abrir el firewall ni compartir Wi-Fi.
+
+Usamos Ionic Angular 9, CLI de Ionic 7.2.1, Capacitor 8.6.2, Angular CLI, Android SDK Platform Tools (ADB), Gradle y Eclipse Temurin 21. La recarga usa Angular CLI y el WebView de Capacitor. Para detener un servidor iniciado en la consola pulsa Ctrl+C.
+
+#### Regenerar las APK
+
+Desde `GitHub/frontend` con PowerShell, dependencias instaladas y el SDK indicado en `android/local.properties`. Los cambios nativos o de plugins requieren recompilar. Los comandos solo cambian Java en esta terminal.
+
+```powershell
+$env:JAVA_HOME = "$HOME/.jdks/gymapp-21"
+$env:ANDROID_HOME = "$HOME/Android/sdk"
+$env:Path = "$env:JAVA_HOME/bin;$env:ANDROID_HOME/platform-tools;$env:Path"
+New-Item -ItemType Directory -Force ../../APK | Out-Null
+npm.cmd run android
+if ($LASTEXITCODE) { throw "Error de compilación o sincronización" }
+./android/gradlew.bat -p android :app:assembleDebug
+if ($LASTEXITCODE) { throw "Error de compilación Android" }
+Copy-Item android/app/build/outputs/apk/debug/app-debug.apk ../../APK/GymApp-auth-debug.apk
+./android/gradlew.bat -p android :app:assembleDebug -PgymLive
+if ($LASTEXITCODE) { throw "Error de compilación Live" }
+Copy-Item android/app/build/outputs/apk/debug/app-debug.apk ../../APK/GymApp-Live.apk
+node scripts/live.mjs --install
+```
+
+La variante normal incluye la web compilada. Solo el modo debug con `-PgymLive` aplica los recursos de `android/app/src/live`. Las APK son archivos locales excluidos de Git.
+
+#### Proyecto nativo
+
 El proyecto nativo está en `frontend/android` (id de la app: `com.gymapp.registro`).
 Requiere Android Studio, que trae el SDK de Android, un JDK 21 y el emulador.
 

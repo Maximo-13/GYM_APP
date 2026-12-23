@@ -8,12 +8,12 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 | --- | --- |
 | Backend de cuentas y perfil verificado | 14 pruebas aprobadas con MySQL de Wamp. Consulta, reemplazo y edición parcial documentados en [README](GitHub/README.md). |
 | Frontend de acceso integrado en el código | Gravity reportó 15 pruebas unitarias aprobadas, compilación web y sincronización con Capacitor en su [informe](GitHub/frontend/CAMBIOS_AUTH_GRAVITY.md). |
-| APK nueva pendiente | Falló la compilación con JDK 26. La APK anterior no sirve para validar estos cambios. |
+| APK de acceso y APK Live generadas | Pendiente validar la instalación y los flujos en teléfono físico por USB. |
 | Entrenamiento local disponible | Hay catálogo, rutinas, sesiones, series y comparativa. Falta recuperar estos datos desde otra instalación. |
 
 ### Gravity · Android y frontend
 
-- [ ] **G1. Desbloquear la APK.** **Bloqueado por entorno:** solo están instalados JDK 25 y JDK 26 (`C:\Program Files\Java\jdk-25.0.2`, `jdk-26.0.1` y `C:\Users\Usuario\.jdks\ms-25.0.3`); no hay JDK 21 en el equipo. `npx cap sync android` pasó, pero `gradlew.bat assembleDebug` falla en `jlink` (`androidJdkImage`). Falta instalar JDK 21 para generar `APK/GymApp-auth-debug.apk`.
+- [x] **G1. Desbloquear la APK.** Codex compiló el frontend de acceso de 8118a4b con Temurin 21.0.13.1. Generó APK/GymApp-auth-debug.apk y APK/GymApp-Live.apk. Ver [Live Reload por USB](GitHub/README.md#live-reload-por-usb-en-windows). El backend sigue usando JDK 25.
 - [x] **G2. Probar el acceso.** Se sustituyó la prueba de bienvenida de Ionic en `GitHub/frontend/e2e/app.spec.ts` por pruebas del flujo real de redirección a `/entrar`, registro con correo duplicado (`409`) y registro exitoso (`201`), y login inválido (`401`), error de red (`0`) y login válido (`200`). `npm run typecheck:e2e` aprobado. Falta verificación manual en teléfono físico.
 - [x] **G3. Verificar Mi cuenta.** Se añadió `CuentaService.tienePerfilPendiente()` y confirmación con `AlertController` en `MiCuentaPage.cerrarSesion()` para evitar la pérdida silenciosa de cambios de perfil hechos sin conexión. `npm run test:unit` (15/15) y `npm run build` aprobados. Falta prueba manual con dos cuentas y reconexión en teléfono físico.
 

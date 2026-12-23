@@ -17,10 +17,20 @@ android {
         }
     }
     buildTypes {
+        debug {
+            if (project.hasProperty('gymLive')) {
+                applicationIdSuffix '.live'
+            }
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+    }
+    // Solo la variante de desarrollo carga el servidor de la PC por ADB.
+    if (project.hasProperty('gymLive')) {
+        sourceSets.debug.assets.srcDir 'src/live/assets'
+        sourceSets.debug.res.srcDir 'src/live/res'
     }
 }
 

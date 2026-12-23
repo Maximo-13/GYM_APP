@@ -1,0 +1,7 @@
+{
+  "appId": "com.gymapp.registro.live",
+  "appName": "Gym App Live",
+  "webDir": "www",
+  "server": { "url": "http://localhost:8100", "cleartext": true },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
