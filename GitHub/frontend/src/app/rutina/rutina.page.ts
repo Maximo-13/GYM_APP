@@ -24,6 +24,7 @@ import {
 
 import { SelectorEjerciciosComponent } from '../compartido/selector-ejercicios.component';
 import type { EjercicioResumen } from '../core/ejercicios.service';
+import { RutinasSyncService } from '../core/rutinas-sync.service';
 import { DIAS_SEMANA, type Rutina, type RutinaEjercicio, RutinasService } from '../core/rutinas.service';
 
 /** Crear o editar una rutina: nombre, día y ejercicios en orden con sus series objetivo (RF-08). */
@@ -54,6 +55,7 @@ import { DIAS_SEMANA, type Rutina, type RutinaEjercicio, RutinasService } from '
 })
 export class RutinaPage implements OnInit {
   private readonly rutinas = inject(RutinasService);
+  private readonly rutinasSync = inject(RutinasSyncService);
   private readonly router = inject(Router);
   private readonly alertas = inject(AlertController);
 
@@ -67,20 +69,31 @@ export class RutinaPage implements OnInit {
   readonly ejercicios = signal<RutinaEjercicio[]>([]);
   readonly selectorAbierto = signal(false);
   readonly guardando = signal(false);
+  readonly error = signal<string | null>(null);
+  readonly tieneConflicto = signal(false);
+  readonly syncError = signal<string | null>(null);
   private rutinaId = '';
+  private orden = 0;
 
   async ngOnInit(): Promise<void> {
     if (this.id() === 'nueva') return;
-    const r = await this.rutinas.obtener(this.id());
+    await this.cargarRutina(this.id());
+  }
+
+  private async cargarRutina(id: string): Promise<void> {
+    const r = await this.rutinas.obtener(id);
     if (!r) {
       await this.router.navigateByUrl('/inicio', { replaceUrl: true });
       return;
     }
     this.nueva.set(false);
     this.rutinaId = r.id;
+    this.orden = r.orden ?? 0;
     this.nombre.set(r.nombre);
     this.dia.set(r.dia_semana);
     this.ejercicios.set(r.ejercicios);
+    this.tieneConflicto.set(!!r.sync_conflicto_json);
+    this.syncError.set(r.sync_error ?? null);
   }
 
   agregar(elegidos: EjercicioResumen[]): void {
@@ -121,18 +134,40 @@ export class RutinaPage implements OnInit {
   async guardar(): Promise<void> {
     if (!this.puedeGuardar()) return;
     this.guardando.set(true);
+    this.error.set(null);
     try {
       const rutina: Rutina = {
         id: this.rutinaId,
         nombre: this.nombre(),
         dia_semana: this.dia(),
+        orden: this.orden,
         ejercicios: this.ejercicios(),
       };
       await this.rutinas.guardar(rutina);
+      void this.rutinasSync.sincronizar();
       await this.router.navigateByUrl('/inicio', { replaceUrl: true });
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : 'No se pudo guardar la rutina');
     } finally {
       this.guardando.set(false);
     }
+  }
+
+  async usarVersionServidor(): Promise<void> {
+    await this.rutinasSync.aceptarRemota(this.rutinaId);
+    await this.cargarRutina(this.rutinaId);
+  }
+
+  async conservarMisCambios(): Promise<void> {
+    await this.rutinasSync.sobrescribirConLocal(this.rutinaId);
+    void this.rutinasSync.sincronizar();
+    await this.router.navigateByUrl('/inicio', { replaceUrl: true });
+  }
+
+  async guardarCopia(): Promise<void> {
+    const copiaId = await this.rutinasSync.guardarCopiaLocal(this.rutinaId);
+    void this.rutinasSync.sincronizar();
+    await this.router.navigate(['/rutina', copiaId], { replaceUrl: true });
   }
 
   async eliminar(): Promise<void> {
@@ -148,6 +183,7 @@ export class RutinaPage implements OnInit {
     const { role } = await alerta.onDidDismiss();
     if (role !== 'destructive') return;
     await this.rutinas.eliminar(this.rutinaId);
+    void this.rutinasSync.sincronizar();
     await this.router.navigateByUrl('/inicio', { replaceUrl: true });
   }
 }

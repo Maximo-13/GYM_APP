@@ -229,4 +229,20 @@ WHERE s.deleted_at IS NULL
 GROUP BY s.id, s.usuario_id, s.rutina_id, s.inicio;
 `,
   },
+  {
+    version: 2,
+    descripcion: 'sincronizacion de rutinas: version, revisiones locales, operacion y conflicto',
+    sql: `
+ALTER TABLE rutina ADD COLUMN version INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE rutina ADD COLUMN sync_rev INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE rutina ADD COLUMN sync_ok_rev INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE rutina ADD COLUMN sync_operacion TEXT CHECK (sync_operacion IN ('PUT', 'DELETE'));
+ALTER TABLE rutina ADD COLUMN sync_conflicto_json TEXT;
+ALTER TABLE rutina ADD COLUMN sync_error TEXT;
+UPDATE rutina
+   SET sync_ok_rev = CASE WHEN deleted_at IS NULL THEN 0 ELSE 1 END,
+       sync_operacion = CASE WHEN deleted_at IS NULL THEN 'PUT' ELSE NULL END;
+CREATE INDEX IF NOT EXISTS idx_rutina_sync ON rutina (usuario_id, sync_operacion);
+`,
+  },
 ];

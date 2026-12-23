@@ -21,7 +21,7 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 
 - [x] **C1. Validar dos cuentas.** AuthControllerTest comprueba aislamiento, persistencia al volver a entrar y rechazo de un JWT caducado en consulta y edición. Pasaron las 16 pruebas con MySQL.
 - [x] **C2. Preparar la sincronización de rutinas.** [Contrato y ejemplos para Gravity](GitHub/RUTINAS.md) documentados. API implementada y migración V6 aplicada en Wamp. Pasaron las 20 pruebas, incluidas cuatro de rutinas con MySQL.
-- [ ] **G4. Integrar rutinas después de G1–G3.** Revisar el contrato con Codex, persistir versiones y cambios pendientes por cuenta en SQLite y verificar dos instalaciones. Al consultar, editar o eliminar localmente por UUID, filtrar también por usuario. Probar reconexión, conflictos y borrados sin perder las sesiones.
+- [x] **G4. Integrar rutinas después de G1–G3.** Migración local SQLite v2 (`version`, `sync_rev`, `sync_ok_rev`, `sync_operacion`, `sync_conflicto_json`, `sync_error`) y aislamiento estricto por `usuario_id` en `RutinasService`. Nuevo `RutinasSyncService` alineado con `GitHub/RUTINAS.md`: descarga sin pisar pendientes, envío con versión de partida, protección ante ediciones en vuelo, manejo de `400`/`401`/`409`/`0`, resolución de conflictos (`aceptarRemota`, `sobrescribirConLocal`, `guardarCopiaLocal` con UUID nuevos) y validación de sesión activa en cada paso. UI mínima conectada en `InicioPage` y `RutinaPage`. Pruebas con SQLite real (`sql.js`) aprobadas: **23/23** (`rutinas-sync.service.spec.ts` 8/8) y `npm run build` exitoso. Falta verificación conjunta entre dos instalaciones/teléfonos físicos.
 
 ### Comprobación conjunta
 

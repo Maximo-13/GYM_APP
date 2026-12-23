@@ -18,6 +18,7 @@ import {
   type ViewWillEnter,
 } from '@ionic/angular';
 
+import { RutinasSyncService } from '../core/rutinas-sync.service';
 import { DIAS_SEMANA, type RutinaResumen, RutinasService } from '../core/rutinas.service';
 import { SesionesService } from '../core/sesiones.service';
 
@@ -46,6 +47,7 @@ import { SesionesService } from '../core/sesiones.service';
 })
 export class InicioPage implements ViewWillEnter {
   private readonly rutinasService = inject(RutinasService);
+  private readonly rutinasSync = inject(RutinasSyncService);
   private readonly sesiones = inject(SesionesService);
   private readonly router = inject(Router);
 
@@ -53,13 +55,31 @@ export class InicioPage implements ViewWillEnter {
   readonly enCurso = signal<{ id: string; rutina: string | null; inicio: string } | null>(null);
   readonly cargado = signal(false);
   readonly iniciando = signal(false);
+  readonly syncEstado = this.rutinasSync.estado;
+  readonly syncMensaje = this.rutinasSync.mensaje;
+  readonly syncPendientes = this.rutinasSync.pendientes;
+  readonly syncConflictos = this.rutinasSync.conflictos;
 
   /** 1 = lunes … 7 = domingo, como en la base de datos. */
   readonly hoy = ((new Date().getDay() + 6) % 7) + 1;
   readonly dias = DIAS_SEMANA;
 
   async ionViewWillEnter(): Promise<void> {
-    const [rutinas, enCurso] = await Promise.all([this.rutinasService.listar(), this.sesiones.enCurso()]);
+    await this.cargarLocal();
+    void this.sincronizar();
+  }
+
+  async sincronizar(): Promise<void> {
+    await this.rutinasSync.sincronizar();
+    await this.cargarLocal();
+  }
+
+  private async cargarLocal(): Promise<void> {
+    const [rutinas, enCurso] = await Promise.all([
+      this.rutinasService.listar(),
+      this.sesiones.enCurso(),
+      this.rutinasSync.refrescarContadores(),
+    ]);
     this.rutinas.set(rutinas);
     this.enCurso.set(enCurso);
     this.cargado.set(true);

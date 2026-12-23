@@ -48,6 +48,7 @@ export class CuentaService {
 
   readonly usuario = signal<UsuarioServidor | null>(null);
   private token: string | null = null;
+  private sesionEpoch = 0;
   private cargada?: Promise<void>;
   private googleIniciado?: Promise<void>;
 
@@ -73,6 +74,18 @@ export class CuentaService {
   /** Indica si existen cambios del perfil guardados localmente pendientes de enviar al servidor. */
   async tienePerfilPendiente(): Promise<boolean> {
     return !!(await Preferences.get({ key: CLAVE_PERFIL_PENDIENTE })).value;
+  }
+
+  /** Contexto atómico de sesión para evitar cruzar datos entre cuentas durante una sincronización. */
+  async contextoSync(): Promise<{ usuarioId: string; token: string; epoch: number } | null> {
+    await this.cargar();
+    const usuarioId = this.usuario()?.id;
+    if (!this.token || !usuarioId) return null;
+    return { usuarioId, token: this.token, epoch: this.sesionEpoch };
+  }
+
+  sesionCoincide(ctx: { usuarioId: string; token: string; epoch: number }): boolean {
+    return this.sesionEpoch === ctx.epoch && this.token === ctx.token && this.usuario()?.id === ctx.usuarioId;
   }
 
   async registrar(datos: DatosRegistro): Promise<void> {
@@ -155,6 +168,7 @@ export class CuentaService {
     await Preferences.remove({ key: CLAVE_TOKEN });
     await Preferences.remove({ key: CLAVE_USUARIO });
     await Preferences.remove({ key: CLAVE_PERFIL_PENDIENTE });
+    this.sesionEpoch += 1;
     this.token = null;
     this.usuario.set(null);
     await this.perfil.olvidarActual();
@@ -162,6 +176,7 @@ export class CuentaService {
 
   private async guardarSesion(res: RespuestaAuth): Promise<void> {
     const idAnterior = await this.perfil.idLocalPrevio();
+    this.sesionEpoch += 1;
     this.token = res.token;
     this.usuario.set(res.usuario);
     await Preferences.set({ key: CLAVE_TOKEN, value: res.token });

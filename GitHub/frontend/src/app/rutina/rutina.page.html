@@ -11,6 +11,24 @@
 </ion-header>
 
 <ion-content [fullscreen]="true">
+  @if (error()) {
+  <p class="ion-padding-horizontal" style="color: var(--ion-color-danger)" role="alert">{{ error() }}</p>
+  }
+
+  @if (tieneConflicto()) {
+  <div class="ion-padding" style="border-bottom: 1px solid var(--ion-color-step-150)">
+    <p><strong>Conflicto de sincronización:</strong> esta rutina también cambió en otro dispositivo.</p>
+    @if (syncError()) {
+    <p>{{ syncError() }}</p>
+    }
+    <ion-button expand="block" fill="outline" (click)="usarVersionServidor()">Usar versión del servidor</ion-button>
+    <ion-button expand="block" fill="outline" (click)="conservarMisCambios()">Conservar mis cambios</ion-button>
+    <ion-button expand="block" fill="clear" (click)="guardarCopia()">Guardar copia nueva</ion-button>
+  </div>
+  } @else if (syncError()) {
+  <p class="ion-padding-horizontal" style="color: var(--ion-color-warning)" role="alert">{{ syncError() }}</p>
+  }
+
   <ion-list lines="full" class="datos">
     <ion-item>
       <ion-input

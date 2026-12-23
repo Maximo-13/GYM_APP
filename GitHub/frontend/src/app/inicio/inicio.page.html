@@ -34,6 +34,25 @@
     <ion-button fill="clear" size="small" routerLink="/rutina/nueva">+ Nueva</ion-button>
   </div>
 
+  @if (syncConflictos() > 0 || syncPendientes() > 0 || syncEstado() === 'sin_conexion' || syncEstado() === 'sin_autorizacion' || syncEstado() === 'error') {
+  <ion-card class="aviso-sync">
+    <ion-card-content>
+      <p>
+        @if (syncConflictos() > 0) {
+          Tienes {{ syncConflictos() }} rutina(s) con cambios en conflicto. Abre la rutina para elegir versión.
+        } @else if (syncMensaje()) {
+          {{ syncMensaje() }}
+        } @else {
+          Tienes {{ syncPendientes() }} rutina(s) pendiente(s) de sincronizar.
+        }
+      </p>
+      <ion-button fill="clear" size="small" [disabled]="syncEstado() === 'sincronizando'" (click)="sincronizar()">
+        Reintentar sincronización
+      </ion-button>
+    </ion-card-content>
+  </ion-card>
+  }
+
   @if (cargado() && rutinas().length === 0) {
   <div class="vacio">
     <p>Todavía no tienes rutinas.</p>
@@ -49,6 +68,7 @@
         <p>
           @if (r.dia_semana) { {{ dias[r.dia_semana - 1] }} · } {{ r.num_ejercicios }} ejercicios · {{
           haceCuanto(r.ultima_sesion) }}
+          @if (r.tiene_conflicto) { · Conflicto } @else if (r.pendiente_sync) { · Pendiente de sincronizar }
         </p>
       </ion-label>
       <ion-button slot="end" fill="clear" [routerLink]="['/rutina', r.id]">Editar</ion-button>
