@@ -29,6 +29,14 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 
 ## Orden de las siguientes entregas
 
+### Codex · Sesiones y series
+
+- [x] **C3. Contrato.** Publicado en GitHub/SESIONES.md con el mapeo SQLite, UUID, fechas UTC, versiones, conflictos y ejemplos para OpenCode.
+- [x] **C4. Guardado.** PUT /api/sesiones/{id} guarda sesiones libres y con rutina, cabecera, ejercicios y series en una transacción MySQL. Incluye versiones y borrados lógicos. Migración V7.
+- [x] **C5. Recuperación.** GET de listado y detalle por cuenta conserva orden, fechas y series incompletas. Incluye marcas de borrado para sincronizar.
+- [x] **C6. Pruebas.** 26 pruebas del backend aprobadas con MySQL. Seis pruebas nuevas comprueban reintentos, recuperación, conflictos, aislamiento, borrados, validación, rollback con peticiones independientes, restauración de filas y sesiones de rutinas borradas.
+- [ ] **OpenCode. Integrar sesiones tras G4.** Usar GitHub/SESIONES.md para la cola por cuenta y sesión. Comprobar recuperación desde una segunda instalación y recalcular las comparativas con el historial recuperado. La paginación del listado completo queda pendiente para historiales grandes.
+
 | Prioridad | Codex | Gravity | Criterio de cierre |
 | --- | --- | --- | --- |
 | 1. Rutinas | API por usuario y pruebas de conflictos | Sincronizar plantillas locales al recuperar conexión | Crear, editar, reordenar y borrar desde dos instalaciones sin duplicados. |

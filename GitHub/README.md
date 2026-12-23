@@ -18,7 +18,7 @@ Arranca en http://localhost:8080. Comprobación rápida: http://localhost:8080/a
 
 No hace falta instalar Maven: `mvnw` (o `mvnw.cmd` en Windows) lo descarga solo.
 En desarrollo usamos MySQL 8.4 de Wamp en el puerto 3306 y la base `gym_app`.
-Flyway aplica las migraciones V1 a V6 al arrancar. La tabla de cuentas es `usuario`.
+Flyway aplica las migraciones V1 a V7 al arrancar. La tabla de cuentas es `usuario`.
 Para comprobar el backend en Windows, ejecuta `./mvnw.cmd test` desde `backend` con JDK 25.
 Las pruebas de cuentas usan transacciones que se revierten al terminar.
 Consulta el [encargo de frontend](../GRAVITY.md) para integrar el registro y el login.
@@ -72,6 +72,10 @@ El [contrato de rutinas](RUTINAS.md) describe los UUID, el orden de los ejercici
 | GET | `/api/rutinas/{id}` | Estado de una plantilla |
 | PUT | `/api/rutinas/{id}` | Crea con versión 0 o reemplaza con la versión recibida |
 | DELETE | `/api/rutinas/{id}?version=1` | Borrado lógico con control de versión |
+
+### Sesiones y series
+
+La [API de sesiones](SESIONES.md) permite crear, recuperar y borrar entrenamientos completos por cuenta. Usa `GET /api/sesiones`, `GET /api/sesiones/{id}`, `PUT /api/sesiones/{id}` y `DELETE /api/sesiones/{id}?version=1`. Admite sesiones libres, sesiones con rutina, series incompletas y entrenamientos en curso. El contrato documenta formatos, límites, UTC y conflictos para OpenCode.
 
 ### Activar el inicio de sesión con Google
 
@@ -154,7 +158,7 @@ npm run catalogo
 
 ## Hecho
 
-- Base de datos del servidor en Wamp con MySQL, JPA, Spring JDBC y Flyway (migraciones V1 a V6).
+- Base de datos del servidor en Wamp con MySQL, JPA, Spring JDBC y Flyway (migraciones V1 a V7).
 - Base SQLite en la app, con el mismo catálogo e IDs que el servidor.
 - Crear cuenta e iniciar sesión con correo, guardadas en MySQL; sesión que se mantiene al cerrar la app (RF-01).
 - Nivel elegido al crear la cuenta y editable en Mi cuenta (RF-02).
@@ -171,6 +175,6 @@ npm run catalogo
 
 - Temporizador de descanso (RF-12), historial y gráficas (RF-18), columnas personalizadas (RF-10).
 - Importar y exportar Excel (RF-27, RF-28).
-- Conectar la app móvil a la API de rutinas y probar dos instalaciones. La sincronización de sesiones y series sigue pendiente.
+- Verificar la integración móvil de rutinas con dos instalaciones. Integrar la API de sesiones y series con la cola de cambios local.
 - Apple (iPhone), más adelante.
 - Textos en archivos de idioma (RNF-13).
