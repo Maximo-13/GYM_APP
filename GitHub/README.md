@@ -17,7 +17,11 @@ cd backend
 Arranca en http://localhost:8080. Comprobación rápida: http://localhost:8080/actuator/health
 
 No hace falta instalar Maven: `mvnw` (o `mvnw.cmd` en Windows) lo descarga solo.
-Necesita MySQL encendido (XAMPP) con la base `gym_app`; Flyway crea las tablas.
+En desarrollo usamos MySQL 8.4 de Wamp en el puerto 3306 y la base `gym_app`.
+Flyway aplica las migraciones V1 a V5 al arrancar. La tabla de cuentas es `usuario`.
+Para comprobar el backend en Windows, ejecuta `./mvnw.cmd test` desde `backend` con JDK 25.
+Las pruebas de cuentas usan transacciones que se revierten al terminar.
+Consulta el [encargo de frontend](../GRAVITY.md) para integrar el registro y el login.
 
 ### Cuentas (RF-01)
 
@@ -27,13 +31,36 @@ Necesita MySQL encendido (XAMPP) con la base `gym_app`; Flyway crea las tablas.
 | POST | `/api/auth/login` | Iniciar sesión con correo y contraseña |
 | POST | `/api/auth/google` | Entrar o crear cuenta con Google (ID token) |
 | GET | `/api/cuenta` | Datos de la cuenta (requiere `Authorization: Bearer <token>`) |
-| PUT | `/api/cuenta/perfil` | Cambiar nombre, nivel, peso, objetivo y días por semana |
+| PUT | `/api/cuenta/perfil` | Reemplazar el perfil completo |
+| PATCH | `/api/cuenta/perfil` | Modificar solo los campos enviados |
 | DELETE | `/api/cuenta` | Borrar la cuenta (se anonimiza y se libera el correo) |
 | POST | `/api/cuenta/google` | Vincular Google a la cuenta con sesión iniciada |
 
-Las contraseñas se guardan cifradas con BCrypt y la sesión es un JWT de 30 días.
+Las contraseñas se almacenan como hashes BCrypt y la sesión usa un JWT de 30 días.
 Variables de entorno para producción: `JWT_SECRET` (mínimo 32 caracteres),
 `GOOGLE_CLIENT_IDS` y `CORS_ORIGENES`.
+
+### Gestión del perfil (RF-02 y RF-03)
+
+Usa `Authorization: Bearer <token>` para consultar y editar la cuenta. El servidor identifica al usuario por el JWT. Para cargar el perfil usa `GET /api/cuenta`. Tanto PUT como PATCH devuelven la cuenta actualizada con estado 200.
+
+| Campo | Valores admitidos |
+| --- | --- |
+| nombre | Texto con contenido, hasta 100 caracteres |
+| nivel | PRINCIPIANTE, INTERMEDIO o AVANZADO |
+| pesoCorporalKg | Número de 20 a 400 con hasta dos decimales, opcional |
+| objetivo | Texto de hasta 100 caracteres, opcional |
+| diasPorSemana | Entero de 1 a 7, opcional |
+
+Para guardar solo el peso y borrar el objetivo, envía este cuerpo a `PATCH /api/cuenta/perfil`.
+
+```json
+{"pesoCorporalKg": 72.5, "objetivo": null}
+```
+
+PATCH conserva los campos omitidos y acepta `null` para vaciar los opcionales. Rechaza un objeto vacío o campos ajenos al perfil, incluidos `id` y `email`. PUT requiere nombre y nivel y vacía los opcionales omitidos. La app puede seguir usando PUT para guardar el formulario completo.
+
+Spring MVC recibe los cambios. Jakarta Validation comprueba el perfil antes de guardarlo con JPA en la tabla `usuario` de MySQL. Si falla la validación, se devuelve 400 con el campo `mensaje` y se descarta toda la modificación. Una sesión ausente, inválida o de una cuenta eliminada devuelve 401.
 
 ### Activar el inicio de sesión con Google
 
@@ -82,7 +109,7 @@ npm run catalogo
 
 ## Hecho
 
-- Base de datos del servidor: MySQL con JPA + Flyway (migraciones V1 a V4).
+- Base de datos del servidor en Wamp con MySQL, JPA y Flyway (migraciones V1 a V5).
 - Base SQLite en la app, con el mismo catálogo e IDs que el servidor.
 - Crear cuenta e iniciar sesión con correo, guardadas en MySQL; sesión que se mantiene al cerrar la app (RF-01).
 - Nivel elegido al crear la cuenta y editable en Mi cuenta (RF-02).

@@ -3,6 +3,7 @@ package com.gymapp.backend.cuenta;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -154,6 +155,64 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pesoCorporalKg").doesNotExist())
                 .andExpect(jsonPath("$.diasPorSemana").doesNotExist());
+    }
+
+    @Autowired
+    jakarta.persistence.EntityManager entityManager;
+
+    @Test
+    void editaSoloLoEnviadoYPermiteVaciarOpcionales() throws Exception {
+        String token = tokenDeCuentaNueva();
+        mvc.perform(patch("/api/cuenta/perfil").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"nombre":" Ana M. ","nivel":"AVANZADO","pesoCorporalKg":72.25,
+                         "objetivo":" Fuerza ","diasPorSemana":4}
+                        """)).andExpect(status().isOk());
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(patch("/api/cuenta/perfil").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"pesoCorporalKg\":73.5}")).andExpect(status().isOk());
+        entityManager.flush();
+        entityManager.clear();
+        mvc.perform(get("/api/cuenta").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombre").value("Ana M."))
+                .andExpect(jsonPath("$.nivel").value("AVANZADO"))
+                .andExpect(jsonPath("$.pesoCorporalKg").value(73.5))
+                .andExpect(jsonPath("$.objetivo").value("Fuerza"))
+                .andExpect(jsonPath("$.diasPorSemana").value(4));
+        mvc.perform(patch("/api/cuenta/perfil").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"objetivo\":null,\"diasPorSemana\":null,\"pesoCorporalKg\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.objetivo").doesNotExist())
+                .andExpect(jsonPath("$.diasPorSemana").doesNotExist())
+                .andExpect(jsonPath("$.pesoCorporalKg").doesNotExist());
+    }
+
+    @Test
+    void rechazaCambiosInvalidosSinGuardarParteDelPerfil() throws Exception {
+        String token = tokenDeCuentaNueva();
+        for (String datos : new String[] {"{}", "{\"nombre\":null}", "{\"nivel\":null}", "{\"nivel\":2}",
+                "{\"nivel\":\"OTRO\"}", "{\"nombre\":\"   \"}", "{\"id\":\"ajeno\"}", "{\"email\":\"otro@test.es\"}",
+                "{\"diasPorSemana\":3.5}", "{\"diasPorSemana\":8}", "{\"pesoCorporalKg\":\"70\"}",
+                "{\"pesoCorporalKg\":70.123}", "{\"nombre\":\"Cambio\",\"pesoCorporalKg\":401}"}) {
+            mvc.perform(patch("/api/cuenta/perfil").header("Authorization", token)
+                    .contentType(MediaType.APPLICATION_JSON).content(datos))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.mensaje").isString());
+        }
+        mvc.perform(get("/api/cuenta").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.nombre").value("Ana"));
+    }
+
+    @Test
+    void exigeSesionActivaParaEditar() throws Exception {
+        mvc.perform(patch("/api/cuenta/perfil").contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"X\"}"))
+                .andExpect(status().isUnauthorized());
+        String token = tokenDeCuentaNueva();
+        mvc.perform(delete("/api/cuenta").header("Authorization", token)).andExpect(status().isNoContent());
+        mvc.perform(patch("/api/cuenta/perfil").header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"X\"}"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

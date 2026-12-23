@@ -1,10 +1,13 @@
 package com.gymapp.backend.cuenta;
 
+import java.util.Map;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -30,6 +33,7 @@ import jakarta.validation.Valid;
  * <li>POST /api/auth/google — entrar (o crear cuenta) con Google</li>
  * <li>GET /api/cuenta — datos de la cuenta con la sesión iniciada</li>
  * <li>PUT /api/cuenta/perfil — cambiar nombre, nivel, peso, objetivo y días por semana</li>
+ * <li>PATCH /api/cuenta/perfil — modificar solo los campos enviados</li>
  * <li>DELETE /api/cuenta — borrar la cuenta</li>
  * <li>POST /api/cuenta/google — vincular Google a la cuenta con la sesión iniciada</li>
  * </ul>
@@ -68,6 +72,11 @@ public class AuthController {
     @PutMapping("/cuenta/perfil")
     public UsuarioDto actualizarPerfil(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PerfilRequest req) {
         return auth.actualizarPerfil(jwt.getSubject(), req);
+    }
+
+    @PatchMapping("/cuenta/perfil")
+    public UsuarioDto editarPerfil(@AuthenticationPrincipal Jwt jwt, @RequestBody Map<String, Object> cambios) {
+        return auth.editarPerfil(jwt.getSubject(), cambios);
     }
 
     @DeleteMapping("/cuenta")

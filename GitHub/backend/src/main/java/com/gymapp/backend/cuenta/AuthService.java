@@ -2,6 +2,7 @@ package com.gymapp.backend.cuenta;
 
 import java.time.LocalDateTime;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +22,8 @@ import com.gymapp.backend.seguridad.GoogleTokenVerifier;
 import com.gymapp.backend.seguridad.GoogleTokenVerifier.IdentidadGoogle;
 import com.gymapp.backend.seguridad.TokenService;
 
+import jakarta.validation.Validator;
+
 /** Crear cuenta, iniciar sesión (correo o Google) y vincular Google a una cuenta existente (RF-01). */
 @Service
 public class AuthService {
@@ -31,9 +34,11 @@ public class AuthService {
     private final PasswordEncoder passwords;
     private final TokenService tokens;
     private final GoogleTokenVerifier google;
+    private final Validator validator;
 
     public AuthService(UsuarioRepository usuarios, PasswordEncoder passwords, TokenService tokens,
-            GoogleTokenVerifier google) {
+            GoogleTokenVerifier google, Validator validator) {
+        this.validator = validator;
         this.usuarios = usuarios;
         this.passwords = passwords;
         this.tokens = tokens;
@@ -121,7 +126,21 @@ public class AuthService {
     /** Nombre, nivel y datos opcionales: peso, objetivo y días por semana (RF-02, RF-03). */
     @Transactional
     public UsuarioDto actualizarPerfil(String usuarioId, PerfilRequest req) {
+        return aplicarPerfil(buscar(usuarioId), req);
+    }
+
+    @Transactional
+    public UsuarioDto editarPerfil(String usuarioId, Map<String, Object> cambios) {
         Usuario u = buscar(usuarioId);
+        PerfilRequest perfil = CambiosPerfil.combinar(u, cambios);
+        var errores = validator.validate(perfil);
+        if (!errores.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, errores.iterator().next().getMessage());
+        }
+        return aplicarPerfil(u, perfil);
+    }
+
+    private UsuarioDto aplicarPerfil(Usuario u, PerfilRequest req) {
         u.setNombre(req.nombre());
         u.setNivel(req.nivel());
         u.setPesoCorporalKg(req.pesoCorporalKg());
