@@ -19,6 +19,8 @@ Arranca en http://localhost:8080. Comprobación rápida: http://localhost:8080/a
 No hace falta instalar Maven: `mvnw` (o `mvnw.cmd` en Windows) lo descarga solo.
 En desarrollo usamos MySQL 8.4 de Wamp en el puerto 3306 y la base `gym_app`.
 Flyway aplica las migraciones V1 a V12 al arrancar. La tabla de cuentas es `usuario`.
+
+Consulta el procedimiento de [respaldo y restauración de MySQL](RESPALDO_MYSQL.md).
 Para comprobar el backend en Windows, ejecuta `./mvnw.cmd test` desde `backend` con JDK 25.
 Las pruebas de cuentas usan transacciones que se revierten al terminar.
 Consulta el [encargo de frontend](../GRAVITY.md) para integrar el registro y el login.

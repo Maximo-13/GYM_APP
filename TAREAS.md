@@ -33,7 +33,7 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
   4. **Recuperación en B desde SQLite vacío:** inició sesión con la misma cuenta, descargó `GET /api/sesiones?limite=50` y reconstruyó ejercicio, orden, `inicio`/`fin`, peso, repeticiones, RIR y estado completada/incompleta de ambas sesiones (con la API bloqueada para leer solo SQLite). Al abrir la sesión recuperada, la comparativa usó la referencia (`40 kg × 10`, «Superado» / «Meta 40 kg × 11») y una sesión nueva en B tomó como anterior `50 kg × 10`.
   - **Comandos ejecutados:** `npm.cmd run test:unit` (29/29), `npm.cmd run lint` (eslint + `typecheck:e2e` + Prettier), `npm.cmd run build`, `npm.cmd run test:e2e` (3/3; un primer intento encadenado tras `build` falló por arranque del dev server y se repitió en solitario con éxito), `curl.exe -s http://localhost:8080/actuator/health` (`UP`) y guion de verificación Playwright/Chrome contra la API real. Ver detalles en [CAMBIOS_SESIONES](GitHub/frontend/CAMBIOS_SESIONES.md#verificación-contra-la-api-real-opencode).
 - [ ] Instalar la APK nueva con datos de prueba en dos teléfonos físicos de la misma Wi-Fi y repetir la comprobación conjunta (incluido el perfil sin conexión y el acceso desde la APK). Registrar resultados y errores sin publicar datos personales, contraseñas ni tokens.
-  - Primera prueba en dos Android físicos: se confirmó el guardado del perfil en MySQL y su recuperación desde otro teléfono. El entrenamiento reportado no llegó a MySQL y un teléfono recibió «Correo o contraseña incorrectos» tras cerrar sesión. Queda repetir con la APK que incorpora los entrenamientos recientes y conserva los datos de series sin marcar.
+  - Primera prueba en dos Android físicos: se confirmó el guardado del perfil en MySQL y su recuperación desde otro teléfono. El entrenamiento reportado no llegó a MySQL y un teléfono recibió «Correo o contraseña incorrectos» tras cerrar sesión. Se confirmó que el teléfono principal volvió a entrar. Queda repetir la recuperación de entrenamientos entre dos teléfonos con la APK actualizada.
 
 ## Orden de las siguientes entregas
 
@@ -70,7 +70,8 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 
 ## Pendientes posteriores
 
-- Antes de uso público, preparar HTTPS, credenciales de despliegue, copias de seguridad, restauración y pruebas de eliminación de datos sincronizados.
+- [x] **Ensayar el respaldo y la restauración de MySQL.** Procedimiento con `mysqldump`, verificación SHA-256 y restauración en un esquema nuevo. Verificado con datos ficticios en MySQL 8.4.7 y Flyway V12. [Procedimiento y evidencia](GitHub/RESPALDO_MYSQL.md).
+- [ ] Antes de uso público, preparar HTTPS, las credenciales de despliegue y la operación de respaldos en el entorno definitivo. Probar la eliminación de datos sincronizados.
 - Después del flujo funcional, abordar diseño, accesibilidad, idiomas, Google, Apple e iOS.
 - Contexto del entrenamiento, estancamientos, patrones repetidos, hábitos, integraciones de salud, videos educativos y anuncios previos a videos quedan para entregas posteriores.
 - Mantener separado el prototipo local con MediaPipe Pose. El análisis de movimiento queda aplazado.
