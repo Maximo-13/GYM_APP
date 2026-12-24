@@ -64,7 +64,7 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 - [ ] **OpenCode. Integrar historial y gráficas.** Mostrar el progreso por ejercicio y el volumen por período tras recuperar los entrenamientos sincronizados.
 - [x] **API de seguimiento de recuperación.** [Contrato para OpenCode](GitHub/RECUPERACION.md) con preguntas por nivel, conteo de series directas y respuesta versionada por músculo y período. Spring JDBC y Flyway V11. Tres pruebas nuevas con MySQL cubren los niveles, el guardado, la validación y el aislamiento.
 - [ ] **OpenCode. Integrar el check-in de recuperación.** Mostrar las series directas y las dos preguntas en la pantalla de progreso y guardar la preferencia de ajuste.
-- [x] **API de importación y exportación de entrenamientos.** [Contrato para OpenCode](GitHub/PORTABILIDAD.md) con JSON versionado, importación transaccional y reintentos por UUID. Tres pruebas nuevas con MySQL cubren la ida y vuelta entre cuentas, incluidos valores y volumen, el rollback y el aislamiento. Spring JDBC y Flyway V12.
+- [x] **API de importación y exportación de entrenamientos.** [Contrato de portabilidad](GitHub/PORTABILIDAD.md) con JSON versionado e importación transaccional. Cuatro pruebas con MySQL cubren ida y vuelta entre cuentas, valores, volumen, rollback, aislamiento y dos peticiones concurrentes con el mismo UUID. La suite completa pasó 46/46 con MySQL 8.4.7 aislado y Flyway V12.
 - [ ] **OpenCode. Integrar portabilidad en la app.** Crear el asistente Excel/CSV sobre el contrato JSON y probar la descarga y la importación desde otra instalación.
 
 ## Pendientes posteriores

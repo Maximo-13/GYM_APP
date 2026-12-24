@@ -6,11 +6,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.Comparator;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import com.gymapp.backend.cuenta.Nivel;
 import com.gymapp.backend.cuenta.Usuario;
 import com.gymapp.backend.cuenta.UsuarioRepository;
 import com.gymapp.backend.portabilidad.PortabilidadController.Paquete;
+import com.gymapp.backend.portabilidad.PortabilidadController.Resultado;
 import com.gymapp.backend.seguridad.TokenService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -120,6 +124,37 @@ class PortabilidadControllerTest {
             assertThat(v.valorTexto()).isEqualTo("3-1-1");
         });
         assertThat(volumen(destino)).isEqualTo(volumen(origen));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void dosPeticionesConcurrentesConfirmanUnaSolaImportacion() throws Exception {
+        Cuenta cuenta = cuenta();
+        String importacion = IMPORTAR + id();
+        String paquete = """
+                {"formato":1,"ejerciciosPropios":[],"columnas":[],"rutinas":[],"sesiones":[
+                  {"id":"%s","datos":{"version":0,"inicio":"2026-12-23T12:00:00Z","ejercicios":[]}}]}
+                """.formatted(id());
+        try (var hilos = Executors.newFixedThreadPool(2)) {
+            var salida = new CyclicBarrier(2);
+            java.util.concurrent.Callable<Resultado> importar = () -> {
+                salida.await(10, TimeUnit.SECONDS);
+                String respuesta = putJson(importacion, cuenta, paquete).andExpect(status().isOk())
+                        .andExpect(jsonPath("$.sesiones").value(1)).andReturn().getResponse().getContentAsString();
+                return json.readValue(respuesta, Resultado.class);
+            };
+            var primera = hilos.submit(importar);
+            var segunda = hilos.submit(importar);
+            assertThat(java.util.List.of(primera.get(20, TimeUnit.SECONDS).repetida(),
+                    segunda.get(20, TimeUnit.SECONDS).repetida())).containsExactlyInAnyOrder(false, true);
+            assertThat(db.queryForObject("SELECT COUNT(*) FROM sesion WHERE usuario_id=?", Integer.class, cuenta.id())).isOne();
+            assertThat(db.queryForObject("SELECT COUNT(*) FROM importacion_entrenamiento WHERE usuario_id=?",
+                    Integer.class, cuenta.id())).isOne();
+        } finally {
+            db.update("DELETE FROM importacion_entrenamiento WHERE usuario_id=?", cuenta.id());
+            db.update("DELETE FROM sesion WHERE usuario_id=?", cuenta.id());
+            usuarios.deleteById(cuenta.id());
+        }
     }
 
     @Test
