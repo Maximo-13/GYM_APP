@@ -260,4 +260,39 @@ UPDATE sesion
 CREATE INDEX IF NOT EXISTS idx_sesion_sync ON sesion (usuario_id, sync_operacion);
 `,
   },
+  {
+    version: 4,
+    descripcion:
+      'sincronizacion de definiciones propias y columnas personalizadas, y marca de cambios en valores de serie',
+    sql: `
+ALTER TABLE ejercicio ADD COLUMN version INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ejercicio ADD COLUMN sync_rev INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ejercicio ADD COLUMN sync_ok_rev INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ejercicio ADD COLUMN sync_operacion TEXT CHECK (sync_operacion IN ('PUT', 'DELETE'));
+ALTER TABLE ejercicio ADD COLUMN sync_conflicto_json TEXT;
+ALTER TABLE ejercicio ADD COLUMN sync_error TEXT;
+UPDATE ejercicio
+   SET sync_rev = 1,
+       sync_operacion = CASE WHEN deleted_at IS NULL THEN 'PUT' ELSE 'DELETE' END
+ WHERE usuario_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_ejercicio_sync ON ejercicio (usuario_id, sync_operacion);
+
+ALTER TABLE columna_personalizada ADD COLUMN version INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE columna_personalizada ADD COLUMN sync_rev INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE columna_personalizada ADD COLUMN sync_ok_rev INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE columna_personalizada ADD COLUMN sync_operacion TEXT CHECK (sync_operacion IN ('PUT', 'DELETE'));
+ALTER TABLE columna_personalizada ADD COLUMN sync_conflicto_json TEXT;
+ALTER TABLE columna_personalizada ADD COLUMN sync_error TEXT;
+UPDATE columna_personalizada
+   SET sync_operacion = CASE WHEN deleted_at IS NULL THEN 'PUT' ELSE 'DELETE' END;
+CREATE INDEX IF NOT EXISTS idx_columna_sync ON columna_personalizada (usuario_id, sync_operacion);
+
+ALTER TABLE serie ADD COLUMN sync_valores INTEGER NOT NULL DEFAULT 0 CHECK (sync_valores IN (0, 1));
+-- Las sesiones que aún no tienen versión remota deben subir también los valores guardados antes de V4.
+UPDATE serie SET sync_valores = 1
+ WHERE id IN (SELECT serie_id FROM valor_columna) AND deleted_at IS NULL AND sesion_ejercicio_id IN
+   (SELECT se.id FROM sesion_ejercicio se JOIN sesion s ON s.id = se.sesion_id
+     WHERE s.version = 0 AND s.deleted_at IS NULL AND se.deleted_at IS NULL);
+`,
+  },
 ];

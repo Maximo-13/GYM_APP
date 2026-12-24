@@ -28,7 +28,9 @@
     <header>
       <div>
         <h2>{{ e.nombre }}</h2>
-        <p class="sub">{{ e.musculo }} @if (e.fecha_anterior) { · última vez {{ haceCuanto(e.fecha_anterior) }} }</p>
+        <p class="sub">
+          {{ e.musculo || 'Sin clasificar' }} @if (e.fecha_anterior) { · última vez {{ haceCuanto(e.fecha_anterior) }} }
+        </p>
       </div>
       <div class="acciones">
         <button type="button" aria-label="Subir" [disabled]="i === 0" (click)="mover(i, -1)">↑</button>
@@ -58,6 +60,11 @@
         <span role="columnheader">kg</span>
         <span role="columnheader">Reps</span>
         <span role="columnheader">RIR</span>
+        @for (c of columnas(); track c.id) {
+        <span role="columnheader" [attr.aria-label]="c.nombre">
+          {{ c.nombre }}@if (c.unidad) { ({{ c.unidad }}) }
+        </span>
+        }
         <span role="columnheader" class="sr-only">Hecha</span>
       </div>
       @for (sr of e.series; track sr.id) { @let previo = anterior(e, sr); @let est = estado(e, sr);
@@ -103,6 +110,18 @@
             (change)="cambiarCampo(sr, 'rir', $any($event.target).value)"
           />
         </span>
+        @for (c of columnas(); track c.id) {
+        <span role="cell">
+          <input
+            [attr.inputmode]="c.tipo === 'NUMERO' ? 'decimal' : 'text'"
+            [attr.aria-label]="c.nombre"
+            [attr.maxlength]="c.tipo === 'TEXTO' ? 255 : null"
+            [readOnly]="c.eliminada"
+            [value]="valorDe(sr.id, c.id)"
+            (change)="cambiarValorColumna(sr, c, $any($event.target).value)"
+          />
+        </span>
+        }
         <span role="cell">
           <button
             type="button"
@@ -130,6 +149,7 @@
 
   <div class="ion-padding final">
     <ion-button expand="block" fill="outline" (click)="selectorAbierto.set(true)">+ Añadir ejercicio</ion-button>
+    <ion-button expand="block" fill="clear" routerLink="/columnas">Columnas personalizadas</ion-button>
     <ion-button expand="block" (click)="terminar()">Terminar entrenamiento</ion-button>
     <ion-button expand="block" fill="clear" color="danger" (click)="descartar()">Descartar sesión</ion-button>
   </div>
@@ -140,6 +160,7 @@
       <app-selector-ejercicios
         (elegir)="agregarEjercicios($event)"
         (cancelar)="selectorAbierto.set(false)"
+        (crearPropio)="crearEjercicioPropio()"
       ></app-selector-ejercicios>
     </ng-template>
   </ion-modal>

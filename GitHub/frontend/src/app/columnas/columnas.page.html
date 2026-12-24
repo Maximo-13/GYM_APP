@@ -1,0 +1,104 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/inicio"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Columnas personalizadas</ion-title>
+    <ion-buttons slot="end">
+      <ion-button fill="clear" size="small" (click)="sincronizar()">Sincronizar</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="ion-padding">
+  @if (error()) {
+  <p role="alert" style="color: var(--ion-color-danger)">{{ error() }}</p>
+  }
+  <ion-button expand="block" fill="outline" (click)="empezarNuevo()">+ Nueva columna</ion-button>
+
+  <ion-list lines="full">
+    <ion-item>
+      <ion-input
+        label="Nombre"
+        labelPlacement="stacked"
+        aria-label="Nombre de la columna"
+        placeholder="Ej.: Descanso"
+        maxlength="50"
+        [ngModel]="nombre()"
+        (ngModelChange)="nombre.set($event ?? '')"
+      ></ion-input>
+    </ion-item>
+    <ion-item>
+      <ion-select label="Tipo" [ngModel]="tipo()" (ngModelChange)="tipo.set($event)" [disabled]="!!editando()">
+        <ion-select-option value="NUMERO">Número</ion-select-option>
+        <ion-select-option value="TEXTO">Texto</ion-select-option>
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-input
+        label="Unidad"
+        labelPlacement="stacked"
+        placeholder="Ej.: s, min (opcional)"
+        maxlength="20"
+        [ngModel]="unidad()"
+        (ngModelChange)="unidad.set($event ?? '')"
+      ></ion-input>
+    </ion-item>
+    <ion-item>
+      <ion-input
+        label="Orden"
+        labelPlacement="stacked"
+        type="number"
+        min="0"
+        max="32767"
+        [ngModel]="orden()"
+        (ngModelChange)="cambiarOrden($event)"
+      ></ion-input>
+    </ion-item>
+  </ion-list>
+
+  <div class="acciones">
+    <ion-button expand="block" [disabled]="guardando()" (click)="guardar()">
+      {{ editando() ? 'Guardar cambios' : 'Crear columna' }}
+    </ion-button>
+    @if (editando()) {
+    <ion-button expand="block" fill="clear" color="danger" (click)="archivar(editando()!)">Archivar columna</ion-button>
+    }
+  </div>
+
+  <div class="titulo-seccion">
+    <h2>Mis columnas</h2>
+    <ion-button fill="clear" size="small" (click)="mostrarArchivadas.set(!mostrarArchivadas())">
+      {{ mostrarArchivadas() ? 'Ocultar archivadas' : 'Mostrar archivadas' }}
+    </ion-button>
+  </div>
+
+  @if (visibles().length === 0) {
+  <p>Todavía no has creado columnas personalizadas.</p>
+  } @else {
+  <ion-list lines="full">
+    @for (c of visibles(); track c.id) {
+    <ion-item [button]="!c.eliminada" (click)="seleccionar(c)">
+      <ion-label>
+        <h3>{{ c.nombre }} @if (c.unidad) { ({{ c.unidad }}) }</h3>
+        <p>{{ c.tipo === 'NUMERO' ? 'Número' : 'Texto' }} · Orden {{ c.orden }}</p>
+        @if (c.eliminada) {
+        <p>Archivada</p>
+        } @else if (c.conflicto) {
+        <p>Conflicto</p>
+        } @else if (c.pendiente) {
+        <p>Pendiente de sincronizar</p>
+        } @if (c.error) {
+        <p style="color: var(--ion-color-warning)">{{ c.error }}</p>
+        }
+      </ion-label>
+      @if (!c.eliminada) {
+      <ion-button slot="end" fill="clear" size="small" (click)="archivar(c.id); $event.stopPropagation()"
+        >Archivar</ion-button
+      >
+      }
+    </ion-item>
+    }
+  </ion-list>
+  }
+</ion-content>

@@ -58,6 +58,7 @@ export class SelectorEjerciciosComponent implements OnInit {
   /** Ejercicios elegidos, en el orden en que se marcaron. */
   readonly elegir = output<EjercicioResumen[]>();
   readonly cancelar = output<void>();
+  readonly crearPropio = output<void>();
 
   private readonly todos = signal<EjercicioResumen[]>([]);
   readonly busqueda = signal('');

@@ -20,6 +20,11 @@
       (ionInput)="busqueda.set($event.detail.value ?? '')"
     ></ion-searchbar>
   </ion-toolbar>
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-button fill="clear" size="small" (click)="crearPropio.emit()">+ Ejercicio propio</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
 </ion-header>
 
 <ion-content>
@@ -33,8 +38,11 @@
           <ion-checkbox slot="start" [checked]="estaElegido(e)" aria-hidden="true"></ion-checkbox>
           <ion-label>
             {{ e.nombre }}
+            @if (e.propio) {
+              <span class="propio">Propio</span>
+            }
             <p>
-              {{ e.musculo }}
+              {{ e.musculo || 'Sin clasificar' }}
               @if (e.equipo) {
                 · {{ e.equipo }}
               }

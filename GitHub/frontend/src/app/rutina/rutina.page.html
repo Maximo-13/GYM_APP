@@ -99,6 +99,7 @@
       <app-selector-ejercicios
         (elegir)="agregar($event)"
         (cancelar)="selectorAbierto.set(false)"
+        (crearPropio)="crearEjercicioPropio()"
       ></app-selector-ejercicios>
     </ng-template>
   </ion-modal>

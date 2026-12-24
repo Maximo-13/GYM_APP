@@ -117,6 +117,14 @@ interface FilaSerieSync {
   rir: number | null;
   completada: number;
   notas: string | null;
+  sync_valores: number;
+}
+
+interface FilaValorColumnaSync {
+  serie_id: string;
+  columna_id: string;
+  valor_numero: number | null;
+  valor_texto: string | null;
 }
 
 const LIMITE_PAGINA = 50;
@@ -270,7 +278,8 @@ export class SesionesSyncService {
       [sesionId],
     );
     const series = await this.db.consultar<FilaSerieSync>(
-      `SELECT sr.id, sr.sesion_ejercicio_id, sr.numero, sr.peso_kg, sr.repeticiones, sr.rir, sr.completada, sr.notas
+      `SELECT sr.id, sr.sesion_ejercicio_id, sr.numero, sr.peso_kg, sr.repeticiones, sr.rir, sr.completada, sr.notas,
+              sr.sync_valores
          FROM serie sr JOIN sesion_ejercicio se ON se.id = sr.sesion_ejercicio_id
         WHERE se.sesion_id = ? AND sr.deleted_at IS NULL AND se.deleted_at IS NULL
         ORDER BY sr.numero`,
@@ -310,13 +319,37 @@ export class SesionesSyncService {
         values: [nuevoEjId, copiaId, e.ejercicio_id, e.orden, e.notas, t, t],
       });
       for (const sr of series.filter((s) => s.sesion_ejercicio_id === e.id)) {
+        const copiaSerieId = nuevoId();
         set.push({
           statement: `INSERT INTO serie
                         (id, sesion_ejercicio_id, numero, peso_kg, repeticiones, rir, completada, notas,
-                         created_at, updated_at, deleted_at)
-                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-          values: [nuevoId(), nuevoEjId, sr.numero, sr.peso_kg, sr.repeticiones, sr.rir, sr.completada, sr.notas, t, t],
+                         sync_valores, created_at, updated_at, deleted_at)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, NULL)`,
+          values: [
+            copiaSerieId,
+            nuevoEjId,
+            sr.numero,
+            sr.peso_kg,
+            sr.repeticiones,
+            sr.rir,
+            sr.completada,
+            sr.notas,
+            t,
+            t,
+          ],
         });
+        const valores = await this.db.consultar<FilaValorColumnaSync>(
+          'SELECT serie_id, columna_id, valor_numero, valor_texto FROM valor_columna WHERE serie_id = ?',
+          [sr.id],
+        );
+        for (const v of valores) {
+          set.push({
+            statement: `INSERT INTO valor_columna
+                          (serie_id, columna_id, valor_numero, valor_texto, updated_at)
+                        VALUES (?, ?, ?, ?, ?)`,
+            values: [copiaSerieId, v.columna_id, v.valor_numero, v.valor_texto, t],
+          });
+        }
       }
     }
 
@@ -490,10 +523,19 @@ export class SesionesSyncService {
       [fila.id],
     );
     const series = await this.db.consultar<FilaSerieSync>(
-      `SELECT sr.id, sr.sesion_ejercicio_id, sr.numero, sr.peso_kg, sr.repeticiones, sr.rir, sr.completada, sr.notas
+      `SELECT sr.id, sr.sesion_ejercicio_id, sr.numero, sr.peso_kg, sr.repeticiones, sr.rir, sr.completada, sr.notas,
+              sr.sync_valores
          FROM serie sr JOIN sesion_ejercicio se ON se.id = sr.sesion_ejercicio_id
         WHERE se.sesion_id = ? AND sr.deleted_at IS NULL AND se.deleted_at IS NULL
         ORDER BY sr.numero`,
+      [fila.id],
+    );
+    const valores = await this.db.consultar<FilaValorColumnaSync>(
+      `SELECT vc.serie_id, vc.columna_id, vc.valor_numero, vc.valor_texto
+         FROM valor_columna vc
+         JOIN serie sr ON sr.id = vc.serie_id
+         JOIN sesion_ejercicio se ON se.id = sr.sesion_ejercicio_id
+        WHERE se.sesion_id = ? AND sr.deleted_at IS NULL AND se.deleted_at IS NULL`,
       [fila.id],
     );
 
@@ -512,31 +554,52 @@ export class SesionesSyncService {
         notas: e.notas,
         series: series
           .filter((s) => s.sesion_ejercicio_id === e.id)
-          .map((s, i) => ({
-            id: s.id,
-            numero: i + 1,
-            pesoKg: s.peso_kg === null ? null : Number(Number(s.peso_kg).toFixed(2)),
-            repeticiones: s.repeticiones,
-            rir: s.rir,
-            completada: !!s.completada,
-            notas: s.notas,
-          })),
+          .map((s, i) => {
+            const serie: Record<string, unknown> = {
+              id: s.id,
+              numero: i + 1,
+              pesoKg: s.peso_kg === null ? null : Number(Number(s.peso_kg).toFixed(2)),
+              repeticiones: s.repeticiones,
+              rir: s.rir,
+              completada: !!s.completada,
+              notas: s.notas,
+            };
+            if (s.sync_valores === 1) {
+              serie['valoresColumnas'] = valores
+                .filter((v) => v.serie_id === s.id)
+                .map((v) => ({
+                  columnaId: v.columna_id,
+                  valorNumero: v.valor_numero === null ? null : Number(Number(v.valor_numero).toFixed(2)),
+                  valorTexto: v.valor_texto,
+                }));
+            }
+            return serie;
+          }),
       })),
     };
 
     const remota = await this.api.put<SesionRemota>(`/api/sesiones/${fila.id}`, payload, ctx.token);
     if (!this.cuenta.sesionCoincide(ctx)) return false;
 
-    await this.db.ejecutar(
-      `UPDATE sesion
-          SET version = ?,
-              sync_ok_rev = CASE WHEN sync_rev = ? THEN ? ELSE sync_ok_rev END,
-              sync_operacion = CASE WHEN sync_rev = ? THEN NULL ELSE sync_operacion END,
-              sync_error = NULL,
-              sync_conflicto_json = NULL
-        WHERE id = ? AND usuario_id = ?`,
-      [remota.datos.version, revision, revision, revision, fila.id, ctx.usuarioId],
-    );
+    await this.db.lote([
+      {
+        statement: `UPDATE sesion
+                       SET version = ?,
+                           sync_ok_rev = CASE WHEN sync_rev = ? THEN ? ELSE sync_ok_rev END,
+                           sync_operacion = CASE WHEN sync_rev = ? THEN NULL ELSE sync_operacion END,
+                           sync_error = NULL,
+                           sync_conflicto_json = NULL
+                     WHERE id = ? AND usuario_id = ?`,
+        values: [remota.datos.version, revision, revision, revision, fila.id, ctx.usuarioId],
+      },
+      {
+        statement: `UPDATE serie SET sync_valores = 0
+                     WHERE sync_valores = 1 AND sesion_ejercicio_id IN
+                       (SELECT se.id FROM sesion_ejercicio se JOIN sesion s ON s.id = se.sesion_id
+                         WHERE s.id = ? AND s.usuario_id = ? AND s.sync_rev = ? AND s.sync_ok_rev = ?)`,
+        values: [fila.id, ctx.usuarioId, revision, revision],
+      },
+    ]);
     return true;
   }
 
@@ -608,6 +671,7 @@ export class SesionesSyncService {
     if (!forzar && local && (local.sync_rev > local.sync_ok_rev || local.sync_conflicto_json)) return 'omitida';
 
     const datos = remota.datos;
+    const columnas = new Set<string>();
     for (const e of datos.ejercicios) {
       const [existeEj] = await this.db.consultar<{ id: string }>('SELECT id FROM ejercicio WHERE id = ?', [
         e.ejercicioId,
@@ -618,6 +682,16 @@ export class SesionesSyncService {
         [e.id],
       );
       if (otraFila && otraFila.usuario_id !== usuarioId) return 'omitida';
+      for (const serie of e.series) {
+        for (const valor of serie.valoresColumnas ?? []) columnas.add(valor.columnaId);
+      }
+    }
+    for (const columnaId of columnas) {
+      const [existe] = await this.db.consultar<{ id: string }>(
+        'SELECT id FROM columna_personalizada WHERE id = ? AND usuario_id = ?',
+        [columnaId, usuarioId],
+      );
+      if (!existe) return 'error';
     }
 
     const t = ahora();
@@ -675,7 +749,7 @@ export class SesionesSyncService {
           values: [t, t, remota.id],
         },
         {
-          statement: `UPDATE serie SET deleted_at = ?, updated_at = ?
+          statement: `UPDATE serie SET deleted_at = ?, sync_valores = 0, updated_at = ?
                        WHERE deleted_at IS NULL AND sesion_ejercicio_id IN
                          (SELECT id FROM sesion_ejercicio WHERE sesion_id = ?)`,
           values: [t, t, remota.id],
@@ -731,7 +805,7 @@ export class SesionesSyncService {
         values: [t, t, remota.id],
       },
       {
-        statement: `UPDATE serie SET deleted_at = ?, updated_at = ?
+        statement: `UPDATE serie SET deleted_at = ?, sync_valores = 0, updated_at = ?
                      WHERE deleted_at IS NULL AND sesion_ejercicio_id IN
                        (SELECT id FROM sesion_ejercicio WHERE sesion_id = ?)`,
         values: [t, t, remota.id],
@@ -757,8 +831,8 @@ export class SesionesSyncService {
         set.push({
           statement: `INSERT INTO serie
                         (id, sesion_ejercicio_id, numero, peso_kg, repeticiones, rir, completada, notas,
-                         created_at, updated_at, deleted_at)
-                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+                         sync_valores, created_at, updated_at, deleted_at)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL)
                       ON CONFLICT (id) DO UPDATE SET
                         sesion_ejercicio_id = excluded.sesion_ejercicio_id,
                         numero = excluded.numero,
@@ -767,6 +841,7 @@ export class SesionesSyncService {
                         rir = excluded.rir,
                         completada = excluded.completada,
                         notas = excluded.notas,
+                        sync_valores = 0,
                         updated_at = excluded.updated_at,
                         deleted_at = NULL
                       WHERE serie.sesion_ejercicio_id = excluded.sesion_ejercicio_id`,
@@ -790,20 +865,10 @@ export class SesionesSyncService {
           });
           for (const v of sr.valoresColumnas) {
             set.push({
-              statement: `INSERT OR IGNORE INTO valor_columna
+              statement: `INSERT INTO valor_columna
                             (serie_id, columna_id, valor_numero, valor_texto, updated_at)
-                          SELECT ?, ?, ?, ?, ?
-                           WHERE EXISTS (SELECT 1 FROM columna_personalizada
-                                          WHERE id = ? AND usuario_id = ?)`,
-              values: [sr.id, v.columnaId, v.valorNumero ?? null, v.valorTexto ?? null, t, v.columnaId, usuarioId],
-            });
-            set.push({
-              statement: `UPDATE valor_columna
-                            SET valor_numero = ?, valor_texto = ?, updated_at = ?
-                          WHERE serie_id = ? AND columna_id = ?
-                            AND EXISTS (SELECT 1 FROM columna_personalizada
-                                         WHERE id = ? AND usuario_id = ?)`,
-              values: [v.valorNumero ?? null, v.valorTexto ?? null, t, sr.id, v.columnaId, v.columnaId, usuarioId],
+                          VALUES (?, ?, ?, ?, ?)`,
+              values: [sr.id, v.columnaId, v.valorNumero ?? null, v.valorTexto ?? null, t],
             });
           }
         }

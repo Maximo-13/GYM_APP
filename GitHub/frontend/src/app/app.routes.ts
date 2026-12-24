@@ -22,6 +22,12 @@ export const routes: Routes = [
       { path: 'sesion/:id', loadComponent: () => import('./sesion/sesion.page').then((m) => m.SesionPage) },
       { path: 'cuenta', loadComponent: () => import('./cuenta/mi-cuenta.page').then((m) => m.MiCuentaPage) },
       { path: 'patrones', loadComponent: () => import('./patrones/patrones.page').then((m) => m.PatronesPage) },
+      {
+        path: 'ejercicios-propios',
+        loadComponent: () =>
+          import('./ejercicios-propios/ejercicios-propios.page').then((m) => m.EjerciciosPropiosPage),
+      },
+      { path: 'columnas', loadComponent: () => import('./columnas/columnas.page').then((m) => m.ColumnasPage) },
       { path: '', redirectTo: 'inicio', pathMatch: 'full' },
     ],
   },

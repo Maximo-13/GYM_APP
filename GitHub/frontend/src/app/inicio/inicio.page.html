@@ -37,16 +37,20 @@
   @if (syncConflictos() > 0 || syncPendientes() > 0 || syncEstado() === 'sin_conexion' || syncEstado() ===
   'sin_autorizacion' || syncEstado() === 'error' || syncSesionesConflictos() > 0 || syncSesionesPendientes() > 0 ||
   syncSesionesEstado() === 'sin_conexion' || syncSesionesEstado() === 'sin_autorizacion' || syncSesionesEstado() ===
-  'error') {
+  'error' || syncDefinicionesConflictos() > 0 || syncDefinicionesPendientes() > 0 || syncDefinicionesEstado() ===
+  'sin_conexion' || syncDefinicionesEstado() === 'sin_autorizacion' || syncDefinicionesEstado() === 'error') {
   <ion-card class="aviso-sync">
     <ion-card-content>
       <p>
-        @if (syncConflictos() > 0) { Tienes {{ syncConflictos() }} rutina(s) con cambios en conflicto. } @else if
-        (syncSesionesConflictos() > 0) { Tienes {{ syncSesionesConflictos() }} entrenamiento(s) con cambios en
-        conflicto. } @else if (syncPendientes() > 0) { Tienes {{ syncPendientes() }} rutina(s) pendiente(s) de
-        sincronizar. } @else if (syncSesionesPendientes() > 0) { Tienes {{ syncSesionesPendientes() }} entrenamiento(s)
-        pendiente(s) de sincronizar. } @else if (syncMensaje()) { {{ syncMensaje() }} } @else if (syncSesionesMensaje())
-        { {{ syncSesionesMensaje() }} }
+        @if (syncDefinicionesConflictos() > 0) { Tienes {{ syncDefinicionesConflictos() }} definición(es) con cambios en
+        conflicto. } @else if (syncConflictos() > 0) { Tienes {{ syncConflictos() }} rutina(s) con cambios en conflicto.
+        } @else if (syncSesionesConflictos() > 0) { Tienes {{ syncSesionesConflictos() }} entrenamiento(s) con cambios
+        en conflicto. } @else if (syncDefinicionesPendientes() > 0) { Tienes {{ syncDefinicionesPendientes() }}
+        definición(es) pendiente(s) de sincronizar. } @else if (syncPendientes() > 0) { Tienes {{ syncPendientes() }}
+        rutina(s) pendiente(s) de sincronizar. } @else if (syncSesionesPendientes() > 0) { Tienes {{
+        syncSesionesPendientes() }} entrenamiento(s) pendiente(s) de sincronizar. } @else if (syncDefinicionesMensaje())
+        { {{ syncDefinicionesMensaje() }} } @else if (syncMensaje()) { {{ syncMensaje() }} } @else if
+        (syncSesionesMensaje()) { {{ syncSesionesMensaje() }} }
       </p>
       @for (c of conflictosDetalle(); track c.id) {
       <div style="margin-top: 8px">
@@ -91,11 +95,26 @@
         <ion-button fill="outline" size="small" (click)="guardarCopiaSesion(c.id)">Guardar copia nueva</ion-button>
         }
       </div>
+      } @for (c of conflictosDefinicionesDetalle(); track c.id + c.tipo) {
+      <div style="margin-top: 8px">
+        <p>
+          <strong>{{ c.nombre }}</strong>
+          ({{ c.tipo }}) @if (c.eliminadaLocal) { · Archivada localmente (conflicto con servidor) } @else if
+          (c.eliminadaRemota) { · Archivada en otro dispositivo }
+        </p>
+        <ion-button fill="outline" size="small" (click)="aceptarDefinicionRemota(c)"
+          >Usar versión del servidor</ion-button
+        >
+        <ion-button fill="outline" size="small" (click)="sobrescribirDefinicionConLocal(c)"
+          >Conservar mis cambios</ion-button
+        >
+        <ion-button fill="outline" size="small" (click)="guardarCopiaDefinicion(c)">Guardar copia nueva</ion-button>
+      </div>
       }
       <ion-button
         fill="clear"
         size="small"
-        [disabled]="syncEstado() === 'sincronizando' || syncSesionesEstado() === 'sincronizando'"
+        [disabled]="syncEstado() === 'sincronizando' || syncSesionesEstado() === 'sincronizando' || syncDefinicionesEstado() === 'sincronizando'"
         (click)="sincronizar()"
       >
         Reintentar sincronización
@@ -132,5 +151,7 @@
       Entrenamiento libre
     </ion-button>
     <ion-button fill="clear" expand="block" routerLink="/patrones">Patrones articulares</ion-button>
+    <ion-button fill="outline" expand="block" routerLink="/ejercicios-propios">Ejercicios propios</ion-button>
+    <ion-button fill="outline" expand="block" routerLink="/columnas">Columnas personalizadas</ion-button>
   </div>
 </ion-content>

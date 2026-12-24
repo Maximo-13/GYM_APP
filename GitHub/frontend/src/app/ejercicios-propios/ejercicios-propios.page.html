@@ -1,0 +1,119 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button [defaultHref]="volver ?? '/inicio'" text="Volver"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Ejercicios propios</ion-title>
+    <ion-buttons slot="end">
+      <ion-button fill="clear" size="small" (click)="sincronizar()">Sincronizar</ion-button>
+    </ion-buttons>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="ion-padding">
+  @if (error()) {
+  <p role="alert" style="color: var(--ion-color-danger)">{{ error() }}</p>
+  }
+  <ion-button expand="block" fill="outline" (click)="empezarNuevo()">+ Nuevo ejercicio propio</ion-button>
+
+  <ion-list lines="full">
+    <ion-item>
+      <ion-label>Nombre</ion-label>
+      <ion-input
+        aria-label="Nombre del ejercicio"
+        placeholder="Ej.: Remo con banda"
+        maxlength="150"
+        [ngModel]="nombre()"
+        (ngModelChange)="nombre.set($event ?? '')"
+      ></ion-input>
+    </ion-item>
+    <ion-item>
+      <ion-select label="Músculo principal" [ngModel]="musculoId()" (ngModelChange)="musculoId.set($event)">
+        <ion-select-option [value]="null">No sé</ion-select-option>
+        @for (m of musculos(); track m.id) {
+        <ion-select-option [value]="m.id">{{ m.nombre }}</ion-select-option>
+        }
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-select
+        label="Patrón articular"
+        [ngModel]="patronArticularId()"
+        (ngModelChange)="patronArticularId.set($event)"
+      >
+        <ion-select-option [value]="null">No sé</ion-select-option>
+        @for (p of patrones(); track p.id) {
+        <ion-select-option [value]="p.id">{{ p.nombre }}</ion-select-option>
+        }
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-select label="Énfasis" [ngModel]="enfasis()" (ngModelChange)="enfasis.set($event)">
+        @for (o of enfasisOpciones; track o.texto) {
+        <ion-select-option [value]="o.valor">{{ o.texto }}</ion-select-option>
+        }
+      </ion-select>
+    </ion-item>
+    <ion-item>
+      <ion-input
+        label="Equipo"
+        labelPlacement="stacked"
+        maxlength="50"
+        [ngModel]="equipo()"
+        (ngModelChange)="equipo.set($event ?? '')"
+      ></ion-input>
+    </ion-item>
+    <ion-item>
+      <ion-textarea
+        label="Notas"
+        labelPlacement="stacked"
+        [ngModel]="notas()"
+        (ngModelChange)="notas.set($event ?? '')"
+      ></ion-textarea>
+    </ion-item>
+  </ion-list>
+
+  <div class="acciones">
+    <ion-button expand="block" [disabled]="guardando()" (click)="guardar()">
+      {{ editando() ? 'Guardar cambios' : 'Crear ejercicio' }}
+    </ion-button>
+    @if (editando()) {
+    <ion-button expand="block" fill="clear" color="danger" (click)="archivar(editando()!)"
+      >Archivar ejercicio</ion-button
+    >
+    }
+  </div>
+
+  <div class="titulo-seccion">
+    <h2>Mis ejercicios</h2>
+    <ion-button fill="clear" size="small" (click)="mostrarArchivados.set(!mostrarArchivados())">
+      {{ mostrarArchivados() ? 'Ocultar archivados' : 'Mostrar archivados' }}
+    </ion-button>
+  </div>
+
+  @if (visibles().length === 0) {
+  <p>Todavía no has creado ejercicios propios.</p>
+  } @else {
+  <ion-list lines="full">
+    @for (e of visibles(); track e.id) {
+    <ion-item [button]="!e.eliminado" (click)="seleccionar(e)">
+      <ion-label>
+        <h3>{{ e.nombre }}</h3>
+        <p>
+          {{ e.musculoId ? 'Clasificado' : 'Sin clasificar' }} @if (e.equipo) { · {{ e.equipo }} } @if (e.eliminado) { ·
+          Archivado } @else if (e.conflicto) { · Conflicto } @else if (e.pendiente) { · Pendiente de sincronizar }
+        </p>
+        @if (e.error) {
+        <p style="color: var(--ion-color-warning)">{{ e.error }}</p>
+        }
+      </ion-label>
+      @if (!e.eliminado) {
+      <ion-button slot="end" fill="clear" size="small" (click)="archivar(e.id); $event.stopPropagation()"
+        >Archivar</ion-button
+      >
+      }
+    </ion-item>
+    }
+  </ion-list>
+  }
+</ion-content>

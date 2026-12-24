@@ -1,6 +1,6 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, type OnInit, computed, inject, input, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   AlertController,
   IonBackButton,
@@ -15,11 +15,12 @@ import {
 } from '@ionic/angular';
 
 import { SelectorEjerciciosComponent } from '../compartido/selector-ejercicios.component';
+import { type ColumnaPersonalizada, ColumnasService, type ValorColumna } from '../core/columnas.service';
 import { type DatosSerie, type EstadoSerie, compararSerie, metaSerie, textoSerie } from '../core/comparativa';
 import type { EjercicioResumen } from '../core/ejercicios.service';
 import { PerfilService } from '../core/perfil.service';
-import { SesionesSyncService } from '../core/sesiones-sync.service';
 import { type Serie, type Sesion, type SesionEjercicio, SesionesService } from '../core/sesiones.service';
+import { SincronizacionService } from '../core/sincronizacion.service';
 
 const ETIQUETAS: Record<EstadoSerie, string> = {
   SUPERADO: 'Superado',
@@ -48,11 +49,13 @@ const ETIQUETAS: Record<EstadoSerie, string> = {
     IonContent,
     IonProgressBar,
     IonModal,
+    RouterLink,
   ],
 })
 export class SesionPage implements OnInit {
   private readonly sesiones = inject(SesionesService);
-  private readonly sesionesSync = inject(SesionesSyncService);
+  private readonly columnasService = inject(ColumnasService);
+  private readonly sincronizacion = inject(SincronizacionService);
   private readonly router = inject(Router);
   private readonly alertas = inject(AlertController);
   readonly perfil = inject(PerfilService).perfil;
@@ -60,6 +63,8 @@ export class SesionPage implements OnInit {
   readonly id = input.required<string>();
   readonly sesion = signal<Sesion | null>(null);
   readonly selectorAbierto = signal(false);
+  readonly columnas = signal<ColumnaPersonalizada[]>([]);
+  readonly valores = signal<Record<string, Record<string, ValorColumna>>>({});
 
   readonly texto = textoSerie;
   readonly etiquetas = ETIQUETAS;
@@ -83,12 +88,61 @@ export class SesionPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.recargar();
-    if (!this.sesion()) await this.router.navigateByUrl('/inicio', { replaceUrl: true });
-    void this.sesionesSync.sincronizar();
+    if (!this.sesion()) {
+      await this.router.navigateByUrl('/inicio', { replaceUrl: true });
+      return;
+    }
+    await this.cargarColumnas();
+    await this.sincronizacion.sincronizar();
+    await this.recargar();
+    await this.cargarColumnas();
   }
 
   private async recargar(): Promise<void> {
     this.sesion.set(await this.sesiones.obtener(this.id()));
+  }
+
+  private async cargarColumnas(): Promise<void> {
+    const s = this.sesion();
+    if (!s) return;
+    const [columnas, valores] = await Promise.all([
+      this.columnasService.listarParaSesion(s.id),
+      this.columnasService.valoresDeSesion(s.id),
+    ]);
+    this.columnas.set(columnas);
+    this.valores.set(valores);
+  }
+
+  valorDe(serieId: string, columnaId: string): string {
+    const v = this.valores()[serieId]?.[columnaId];
+    if (!v) return '';
+    return String(v.valorNumero ?? v.valorTexto ?? '');
+  }
+
+  async cambiarValorColumna(s: Serie, columna: ColumnaPersonalizada, entrada: string): Promise<void> {
+    try {
+      await this.columnasService.guardarValor(s.id, columna, entrada);
+      const actuales = { ...this.valores() };
+      const deSerie = { ...(actuales[s.id] ?? {}) };
+      if (entrada.trim() === '') delete deSerie[columna.id];
+      else {
+        deSerie[columna.id] = {
+          columnaId: columna.id,
+          valorNumero: columna.tipo === 'NUMERO' ? Number(entrada.replace(',', '.').trim()) : null,
+          valorTexto: columna.tipo === 'TEXTO' ? entrada.trim() : null,
+        };
+      }
+      actuales[s.id] = deSerie;
+      this.valores.set(actuales);
+    } catch (e) {
+      const alerta = await this.alertas.create({
+        header: 'Valor no válido',
+        message: e instanceof Error ? e.message : 'No se pudo guardar el valor',
+        buttons: ['Aceptar'],
+      });
+      await alerta.present();
+      await this.cargarColumnas();
+    }
   }
 
   /** Fuerza a Angular a repintar tras modificar una serie en su sitio. */
@@ -174,6 +228,11 @@ export class SesionPage implements OnInit {
     await this.recargar();
   }
 
+  async crearEjercicioPropio(): Promise<void> {
+    this.selectorAbierto.set(false);
+    await this.router.navigate(['/ejercicios-propios'], { queryParams: { volver: `/sesion/${this.id()}` } });
+  }
+
   async mover(indice: number, delta: number): Promise<void> {
     const s = this.sesion();
     const destino = indice + delta;
@@ -231,7 +290,7 @@ export class SesionPage implements OnInit {
     );
     if (!ok) return;
     await this.sesiones.finalizar(s.id);
-    void this.sesionesSync.sincronizar();
+    void this.sincronizacion.sincronizar();
     await this.router.navigateByUrl('/inicio', { replaceUrl: true });
   }
 
@@ -244,7 +303,7 @@ export class SesionPage implements OnInit {
       return;
     }
     await this.sesiones.descartar(s.id);
-    void this.sesionesSync.sincronizar();
+    void this.sincronizacion.sincronizar();
     await this.router.navigateByUrl('/inicio', { replaceUrl: true });
   }
 
