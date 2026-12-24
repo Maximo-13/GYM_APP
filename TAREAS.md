@@ -56,6 +56,8 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 
 - [x] **API de historial y volumen por período.** El [contrato para OpenCode](GitHub/PROGRESO.md) describe el historial paginado por ejercicio y los totales y series directas y efectivas por músculo. Tres pruebas nuevas con Spring JDBC y MySQL cubren el cálculo, los límites de período, los borrados, la paginación y el aislamiento.
 - [ ] **OpenCode. Integrar historial y gráficas.** Mostrar el progreso por ejercicio y el volumen por período tras recuperar los entrenamientos sincronizados.
+- [x] **API de seguimiento de recuperación.** [Contrato para OpenCode](GitHub/RECUPERACION.md) con preguntas por nivel, conteo de series directas y respuesta versionada por músculo y período. Spring JDBC y Flyway V11. Tres pruebas nuevas con MySQL cubren los niveles, el guardado, la validación y el aislamiento.
+- [ ] **OpenCode. Integrar el check-in de recuperación.** Mostrar las series directas y las dos preguntas en la pantalla de progreso y guardar la preferencia de ajuste.
 
 ## Pendientes posteriores
 

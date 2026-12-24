@@ -34,6 +34,6 @@ La respuesta contiene `desde`, `hasta`, `totales` y `musculos`. Ambas consultas 
 
 Cada elemento de `musculos` también incluye `musculoId` y `nombre`. Los totales se calculan por serie antes del desglose, porque un ejercicio puede contribuir a varios músculos. El desglose usa las asociaciones musculares actuales, de modo que reclasificar un ejercicio cambia su desglose histórico. Si no hay actividad, devuelve totales en cero y `musculos: []`. Usa `seriesConTonelaje` o `seriesDirectasConTonelaje` para distinguir un cero calculado de la falta de datos de carga.
 
-`seriesDirectas` permite mostrar un hecho como «13 series directas en este período». La API devuelve el mismo cálculo para todos los niveles. El seguimiento de recuperación percibida y las decisiones sobre ajustar el entrenamiento pertenecen a un flujo posterior.
+`seriesDirectas` permite mostrar un hecho como «13 series directas en este período». La API devuelve el mismo cálculo para todos los niveles. El [seguimiento de recuperación](RECUPERACION.md) reutiliza ese conteo para preguntar cómo se recuperó la persona y si quiere ajustar el volumen.
 
 Los parámetros inválidos devuelven `400` y una sesión ausente, inválida o de una cuenta eliminada devuelve `401`. Spring MVC expone las consultas y Spring JDBC lee las tablas e índices existentes de MySQL en transacciones de solo lectura.
