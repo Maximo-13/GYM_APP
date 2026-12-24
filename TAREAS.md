@@ -45,6 +45,11 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 | 3. Registro flexible | Ejercicios propios y columnas personalizadas | Creación, opción «No sé», columnas y temporizador | Completar un entrenamiento personalizado sin conexión. |
 | 4. Progreso y portabilidad | Historial, volumen e importación y exportación | Gráficas por ejercicio y asistente de Excel/CSV | Importar una muestra, validar los totales y exportarla sin perder datos. |
 
+### Codex · Registro flexible
+
+- [x] **API de ejercicios propios.** [Contrato para OpenCode](GitHub/EJERCICIOS.md) con UUID, opción «No sé», versiones, borrado lógico y orden de sincronización con rutinas y sesiones. Spring JDBC y Flyway V9. Las cuatro pruebas nuevas contra MySQL cubren validación, aislamiento, reintentos y referencias tras el borrado.
+- [ ] **Columnas personalizadas.** Definir su contrato y persistencia de valores por serie.
+
 ## Pendientes posteriores
 
 - Antes de uso público, preparar HTTPS, credenciales de despliegue, copias de seguridad, restauración y pruebas de eliminación de datos sincronizados.

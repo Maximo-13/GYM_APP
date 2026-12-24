@@ -53,6 +53,8 @@ Respuesta 200 con la estructura `{ "id": "...", "eliminada": false, "datos": { .
 - notas admite null o texto de hasta 16000 caracteres. Las colecciones admiten hasta 32768 ejercicios por sesión. Estos límites siguen las capacidades de las columnas actuales.
 - Eliminar una fila de la lista del PUT aplica borrado lógico. Reincorporar la misma fila dentro del mismo padre la restaura. Los UUID pertenecientes a otra sesión nunca se reasignan.
 
+Sincroniza los [ejercicios propios](EJERCICIOS.md) antes de las sesiones que los referencian. Se conservan las referencias a ejercicios propios borrados de la misma cuenta.
+
 ## Reconexión y conflictos
 
 Mantener una cola por cuenta y sesión, junto a la última versión confirmada. Capturar una copia del entrenamiento al enviarlo y confirmar solamente esa revisión local. Un fallo de red se reintenta con los mismos UUID, versión y contenido. Un reintento idéntico devuelve el estado confirmado sin duplicar filas ni aumentar la versión.

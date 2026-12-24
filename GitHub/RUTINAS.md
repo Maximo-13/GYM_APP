@@ -34,6 +34,8 @@ Respuesta 200 de creación y ejemplo del objeto que devuelve GET /api/rutinas/{i
 - GET /api/rutinas devuelve un array completo de la cuenta, incluidos los borrados. GET individual devuelve 404 si la rutina no pertenece al usuario o no existe.
 - DELETE /api/rutinas/{id}?version=1 devuelve 200 con eliminada true, versión incrementada y ejercicios vacíos. Se conservan las sesiones. El borrado es definitivo para ese UUID. Una rutina local nunca enviada se puede descartar localmente.
 
+Sincroniza los [ejercicios propios](EJERCICIOS.md) antes de las plantillas que los referencian. Una plantilla puede conservar referencias a ejercicios propios borrados de la misma cuenta.
+
 ## Reconexión
 
 1. Separar las plantillas pendientes por cuenta. Descargar el listado sin pisar cambios locales. Aplicar cada plantilla limpia en una transacción SQLite, marcando las filas ausentes como eliminadas. Los borrados se identifican por eliminada.

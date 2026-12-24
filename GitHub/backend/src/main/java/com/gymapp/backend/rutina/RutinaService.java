@@ -111,7 +111,7 @@ public class RutinaService {
 
     private void validarEjercicios(String usuario, List<Fila> filas) {
         Set<String> visibles = new HashSet<>(db.queryForList("""
-                SELECT id FROM ejercicio WHERE deleted_at IS NULL AND (usuario_id IS NULL OR usuario_id=?)
+                SELECT id FROM ejercicio WHERE (usuario_id IS NULL AND deleted_at IS NULL) OR usuario_id=?
                 """, String.class, usuario));
         Set<UUID> ids = new HashSet<>();
         for (Fila f : filas) {
