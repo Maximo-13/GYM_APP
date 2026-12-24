@@ -28,6 +28,11 @@ export const routes: Routes = [
           import('./ejercicios-propios/ejercicios-propios.page').then((m) => m.EjerciciosPropiosPage),
       },
       { path: 'columnas', loadComponent: () => import('./columnas/columnas.page').then((m) => m.ColumnasPage) },
+      {
+        path: 'progreso/recuperacion/:musculo',
+        loadComponent: () => import('./progreso/recuperacion.page').then((m) => m.RecuperacionPage),
+      },
+      { path: 'progreso', loadComponent: () => import('./progreso/progreso.page').then((m) => m.ProgresoPage) },
       { path: '', redirectTo: 'inicio', pathMatch: 'full' },
     ],
   },

@@ -1,0 +1,76 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-back-button defaultHref="/progreso" text="Atrás" /></ion-buttons>
+    <ion-title>Recuperación</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <main>
+    @if (cargando()) {
+    <p role="status">Consultando recuperación…</p>
+    } @if (error()) {
+    <p role="alert">{{ error() }}</p>
+    } @if (confirmacion()) {
+    <p role="status">{{ confirmacion() }}</p>
+    } @if (datos(); as consulta) {
+    <h1>{{ consulta.musculo }}</h1>
+    <p>{{ consulta.desde | date: 'short' }} a {{ consulta.hasta | date: 'short' }} (fin excluido)</p>
+    <p><strong>{{ consulta.seriesDirectas }}</strong> series directas en este período.</p>
+    @if (consulta.respuesta; as respuesta) { @if (respuesta.seriesDirectasAlResponder !== consulta.seriesDirectas) {
+    <p>Al guardar tu respuesta había {{ respuesta.seriesDirectasAlResponder }} series directas.</p>
+    } }
+    <form (ngSubmit)="guardar()">
+      <fieldset [disabled]="guardando()">
+        <legend>{{ consulta.preguntaRecuperacion }}</legend>
+        @for (opcion of opcionesRecuperacion; track opcion) {
+        <label
+          ><input
+            type="radio"
+            name="recuperacion"
+            [value]="opcion"
+            [ngModel]="recuperacion()"
+            (ngModelChange)="recuperacion.set($event)"
+          />
+          {{ recuperaciones[opcion] }}</label
+        >
+        }
+      </fieldset>
+      <fieldset [disabled]="guardando()">
+        <legend>{{ consulta.preguntaAjuste }}</legend>
+        @for (opcion of opcionesAjuste; track opcion) {
+        <label
+          ><input
+            type="radio"
+            name="ajuste"
+            [value]="opcion"
+            [ngModel]="ajuste()"
+            (ngModelChange)="ajuste.set($event)"
+          />
+          {{ ajustes[opcion] }}</label
+        >
+        }
+      </fieldset>
+      <p>Tu elección guarda una preferencia. Los cambios de rutina se hacen en Entrenar.</p>
+      @if (!conflicto()) {
+      <ion-button type="submit" [disabled]="guardando() || !recuperacion() || !ajuste()">Guardar respuesta</ion-button>
+      }
+    </form>
+    @if (conflicto()) {
+    <p role="alert">La respuesta cambió en otra instalación. Elige qué respuesta conservar.</p>
+    @if (remoto(); as guardado) { @if (guardado.respuesta; as respuesta) {
+    <p>Respuesta del servidor: {{ recuperaciones[respuesta.recuperacion] }} · {{ ajustes[respuesta.ajuste] }}.</p>
+    }
+    <ion-button fill="outline" [disabled]="guardando()" (click)="usarRespuestaGuardada()"
+      >Conservar del servidor</ion-button
+    >
+    <ion-button [disabled]="guardando() || !recuperacion() || !ajuste()" (click)="guardarMiRespuesta()"
+      >Guardar mi respuesta</ion-button
+    >
+    } @else if (!cargando()) {
+    <ion-button fill="outline" (click)="cargar()">Consultar respuesta del servidor</ion-button>
+    } } } @else if (error() && !cargando()) {
+    <ion-button fill="outline" (click)="cargar()">Reintentar</ion-button>
+    }
+  </main>
+</ion-content>

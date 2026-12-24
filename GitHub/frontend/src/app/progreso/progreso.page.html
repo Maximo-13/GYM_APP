@@ -1,0 +1,146 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start"><ion-back-button defaultHref="/inicio" text="Atrás" /></ion-buttons>
+    <ion-title>Progreso</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding">
+  <main class="panel">
+    <form class="filtros" (ngSubmit)="consultar()">
+      <label for="progreso-desde">Desde</label>
+      <input
+        id="progreso-desde"
+        type="date"
+        name="desde"
+        [ngModel]="desde()"
+        (ngModelChange)="desde.set($event)"
+        required
+      />
+      <label for="progreso-hasta">Hasta</label>
+      <input
+        id="progreso-hasta"
+        type="date"
+        name="hasta"
+        [ngModel]="hasta()"
+        (ngModelChange)="hasta.set($event)"
+        required
+      />
+      <ion-button type="submit">Consultar período</ion-button>
+    </form>
+    <p class="nota">Solo se incluyen las series completadas y sincronizadas.</p>
+    @if (error()) {
+    <p role="alert">{{ error() }}</p>
+    } @if (errorCatalogo()) {
+    <p role="alert">No se pudo leer el catálogo. {{ errorCatalogo() }}</p>
+    <ion-button fill="outline" (click)="cargarCatalogo()">Reintentar catálogo</ion-button>
+    }
+
+    <section aria-labelledby="volumen-titulo">
+      <h2 id="volumen-titulo">Volumen del período</h2>
+      @if (cargando()) {
+      <p role="status">Cargando volumen…</p>
+      } @if (volumen(); as datos) {
+      <dl class="metricas">
+        <div>
+          <dt>Series completadas</dt>
+          <dd>{{ datos.totales.seriesCompletadas | number }}</dd>
+        </div>
+        <div>
+          <dt>Repeticiones</dt>
+          <dd>{{ datos.totales.repeticionesTotales | number }}</dd>
+        </div>
+        <div>
+          <dt>Tonelaje</dt>
+          <dd>
+            {{ datos.totales.seriesConTonelaje ? (datos.totales.tonelajeKg | number: '1.0-2') + ' kg' : 'Sin datos de
+            carga' }}
+          </dd>
+        </div>
+      </dl>
+      @for (fila of datos.musculos; track fila.musculoId) {
+      <article class="detalle">
+        <h3>{{ fila.nombre }}</h3>
+        <p>
+          {{ fila.seriesDirectas | number }} series directas · {{ fila.seriesEfectivas | number: '1.0-2' }} efectivas
+        </p>
+        <p>
+          Tonelaje directo: {{ fila.seriesDirectasConTonelaje ? (fila.tonelajeDirectoKg | number: '1.0-2') + ' kg' :
+          'Sin datos de carga' }}
+        </p>
+        <ion-button
+          fill="clear"
+          size="small"
+          [routerLink]="['/progreso', 'recuperacion', fila.musculoId]"
+          [queryParams]="periodo()"
+        >
+          Recuperación de {{ fila.nombre }}
+        </ion-button>
+      </article>
+      } @empty {
+      <p>No hay volumen por músculo para este período.</p>
+      } } @if (periodo(); as fechas) {
+      <div class="selector">
+        <label for="progreso-musculo">Consultar recuperación por músculo</label>
+        <select id="progreso-musculo" [ngModel]="musculo()" (ngModelChange)="musculo.set($event)">
+          <option value="">Elige un músculo</option>
+          @for (m of musculos(); track m.id) {
+          <option [value]="m.id">{{ m.nombre }}</option>
+          }
+        </select>
+        @if (musculo()) {
+        <ion-button fill="outline" [routerLink]="['/progreso', 'recuperacion', musculo()]" [queryParams]="fechas"
+          >Abrir recuperación</ion-button
+        >
+        }
+      </div>
+      }
+    </section>
+
+    <section aria-labelledby="historial-titulo">
+      <h2 id="historial-titulo">Historial por ejercicio</h2>
+      <div class="selector">
+        <label for="progreso-ejercicio">Ejercicio</label>
+        <select id="progreso-ejercicio" [ngModel]="ejercicio()" (ngModelChange)="elegirEjercicio($event)">
+          <option value="">Elige un ejercicio</option>
+          @for (e of ejercicios(); track e.id) {
+          <option [value]="e.id">{{ e.nombre }}{{ e.archivado ? ' (archivado)' : '' }}</option>
+          }
+        </select>
+      </div>
+      @if (sesiones().length) {
+      <h3>Mayor peso registrado por sesión</h3>
+      <p class="nota">Según las series cargadas.</p>
+      } @for (sesion of sesiones(); track sesion.id) {
+      <article class="detalle">
+        <h4>{{ sesion.inicio | date: 'medium' }}</h4>
+        @if (sesion.pesoMaximo !== null) {
+        <p>Peso máximo: {{ sesion.pesoMaximo | number: '1.0-2' }} kg</p>
+        <div class="grafica" aria-hidden="true">
+          <span [style.width.%]="(100 * sesion.pesoMaximo) / escalaPeso()"></span>
+        </div>
+        }
+        <ul>
+          @for (serie of sesion.series; track serie.serieId) {
+          <li>
+            Serie {{ serie.numero }} · {{ serie.pesoKg === null ? 'Sin peso' : (serie.pesoKg | number: '1.0-2') + ' kg'
+            }} · {{ serie.repeticiones ?? '—' }} reps · RIR {{ serie.rir ?? '—' }} @if (serie.notas) {
+            <p>{{ serie.notas }}</p>
+            }
+          </li>
+          }
+        </ul>
+      </article>
+      } @empty { @if (historialConsultado()) {
+      <p>No hay series completadas para este ejercicio en el período.</p>
+      } } @if (cargandoHistorial()) {
+      <p role="status">Cargando series…</p>
+      } @if (errorHistorial()) {
+      <p role="alert">{{ errorHistorial() }}</p>
+      <ion-button fill="outline" (click)="masSeries()">Reintentar historial</ion-button>
+      } @else if (hayMas() && !cargandoHistorial()) {
+      <ion-button fill="outline" (click)="masSeries()">Ver más series</ion-button>
+      }
+    </section>
+  </main>
+</ion-content>
