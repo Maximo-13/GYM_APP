@@ -671,6 +671,13 @@ export class SesionesSyncService {
     if (!forzar && local && (local.sync_rev > local.sync_ok_rev || local.sync_conflicto_json)) return 'omitida';
 
     const datos = remota.datos;
+    if (datos.rutinaId) {
+      const [rutina] = await this.db.consultar<{ id: string }>(
+        'SELECT id FROM rutina WHERE id = ? AND usuario_id = ?',
+        [datos.rutinaId, usuarioId],
+      );
+      if (!rutina) return 'error';
+    }
     const columnas = new Set<string>();
     for (const e of datos.ejercicios) {
       const [existeEj] = await this.db.consultar<{ id: string }>('SELECT id FROM ejercicio WHERE id = ?', [

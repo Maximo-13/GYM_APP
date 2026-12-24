@@ -91,6 +91,7 @@
     </form>
 
     <section class="otras">
+      <ion-button expand="block" fill="outline" routerLink="/portabilidad">Importar y exportar</ion-button>
       @if (googleDisponible && !u.vinculadoGoogle) {
       <ion-button expand="block" fill="outline" (click)="vincularGoogle()">Vincular con Google</ion-button>
       }

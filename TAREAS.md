@@ -61,11 +61,11 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 ### Codex · Progreso y portabilidad
 
 - [x] **API de historial y volumen por período.** El [contrato para OpenCode](GitHub/PROGRESO.md) describe el historial paginado por ejercicio y los totales y series directas y efectivas por músculo. Tres pruebas nuevas con Spring JDBC y MySQL cubren el cálculo, los límites de período, los borrados, la paginación y el aislamiento.
-- [ ] **OpenCode. Integrar historial y gráficas.** Mostrar el progreso por ejercicio y el volumen por período tras recuperar los entrenamientos sincronizados.
+- [x] **Integrar historial y gráficas.** La pantalla Progreso muestra el historial por ejercicio y el volumen por período tras recuperar los entrenamientos sincronizados.
 - [x] **API de seguimiento de recuperación.** [Contrato para OpenCode](GitHub/RECUPERACION.md) con preguntas por nivel, conteo de series directas y respuesta versionada por músculo y período. Spring JDBC y Flyway V11. Tres pruebas nuevas con MySQL cubren los niveles, el guardado, la validación y el aislamiento.
-- [ ] **OpenCode. Integrar el check-in de recuperación.** Mostrar las series directas y las dos preguntas en la pantalla de progreso y guardar la preferencia de ajuste.
+- [x] **Integrar el check-in de recuperación.** La pantalla Progreso muestra las series directas, pregunta por la recuperación y el ajuste de volumen, y guarda el check-in en MySQL. Verificado en los tres niveles.
 - [x] **API de importación y exportación de entrenamientos.** [Contrato de portabilidad](GitHub/PORTABILIDAD.md) con JSON versionado e importación transaccional. Cuatro pruebas con MySQL cubren ida y vuelta entre cuentas, valores, volumen, rollback, aislamiento y dos peticiones concurrentes con el mismo UUID. La suite completa pasó 46/46 con MySQL 8.4.7 aislado y Flyway V12.
-- [ ] **OpenCode. Integrar portabilidad en la app.** Crear el asistente Excel/CSV sobre el contrato JSON y probar la descarga y la importación desde otra instalación.
+- [x] **Integrar portabilidad en la app.** Asistente Excel/CSV/JSON. Verificada la recuperación sin conexión de sesiones importadas desde Excel y CSV con ejercicios propios y valores personalizados. Ver [implementación y pruebas en navegador](GitHub/frontend/CAMBIOS_PORTABILIDAD.md).
 
 ## Pendientes posteriores
 

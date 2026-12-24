@@ -4,7 +4,7 @@ import { DefinicionesSyncService } from './definiciones-sync.service';
 import { RutinasSyncService } from './rutinas-sync.service';
 import { SesionesSyncService } from './sesiones-sync.service';
 
-/** Orquesta la sincronización completa respetando el orden: definiciones → rutinas y sesiones. */
+/** Las sesiones necesitan que sus ejercicios, columnas y rutinas ya existan en SQLite. */
 @Injectable({ providedIn: 'root' })
 export class SincronizacionService {
   private readonly definiciones = inject(DefinicionesSyncService);
@@ -13,6 +13,7 @@ export class SincronizacionService {
 
   async sincronizar(): Promise<void> {
     await this.definiciones.sincronizar();
-    await Promise.all([this.rutinas.sincronizar(), this.sesiones.sincronizar()]);
+    await this.rutinas.sincronizar();
+    await this.sesiones.sincronizar();
   }
 }

@@ -1,6 +1,6 @@
 import { Component, type OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   AlertController,
   IonBackButton,
@@ -34,6 +34,7 @@ export const OBJETIVOS = [
   styleUrls: ['mi-cuenta.page.scss'],
   imports: [
     FormsModule,
+    RouterLink,
     IonHeader,
     IonToolbar,
     IonTitle,
