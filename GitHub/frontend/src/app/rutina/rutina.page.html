@@ -13,16 +13,13 @@
 <ion-content [fullscreen]="true">
   @if (error()) {
   <p class="ion-padding-horizontal" style="color: var(--ion-color-danger)" role="alert">{{ error() }}</p>
-  }
-
-  @if (tieneConflicto()) {
+  } @if (tieneConflicto()) {
   <div class="ion-padding" style="border-bottom: 1px solid var(--ion-color-step-150)">
     @if (remotaEliminada()) {
     <p><strong>Conflicto de sincronización:</strong> esta rutina fue eliminada definitivamente en otro dispositivo.</p>
     } @else {
     <p><strong>Conflicto de sincronización:</strong> esta rutina también cambió en otro dispositivo.</p>
-    }
-    @if (syncError()) {
+    } @if (syncError()) {
     <p>{{ syncError() }}</p>
     }
     <ion-button expand="block" fill="outline" (click)="usarVersionServidor()">

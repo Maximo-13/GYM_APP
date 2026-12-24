@@ -4,6 +4,14 @@ import type { capSQLiteSet } from '@capacitor-community/sqlite';
 import initSqlJs from 'sql.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiService, ErrorApi } from './api.service';
+import { CuentaService } from './cuenta.service';
+import { DatabaseService } from './db/database.service';
+import { MIGRACIONES } from './db/esquema';
+import { PerfilService } from './perfil.service';
+import { type RutinaRemota, RutinasSyncService } from './rutinas-sync.service';
+import { RutinasService } from './rutinas.service';
+
 interface SqlJsStatement {
   bind(params?: (string | number | null)[]): void;
   step(): boolean;
@@ -17,14 +25,6 @@ interface SqlJsDatabase {
   prepare(sql: string): SqlJsStatement;
   close(): void;
 }
-
-import { ApiService, ErrorApi } from './api.service';
-import { CuentaService } from './cuenta.service';
-import { DatabaseService } from './db/database.service';
-import { MIGRACIONES } from './db/esquema';
-import { PerfilService } from './perfil.service';
-import { type RutinaRemota, RutinasSyncService } from './rutinas-sync.service';
-import { RutinasService } from './rutinas.service';
 
 const USUARIO_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const USUARIO_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -129,10 +129,7 @@ describe('RutinasService y RutinasSyncService (G4)', () => {
                                                              (?, 'b@ejemplo.com', 'Usuario B', 'PRINCIPIANTE')`,
       [USUARIO_A, USUARIO_B],
     );
-    sqlite.run(
-      `INSERT INTO ejercicio (id, nombre) VALUES (?, 'Sentadilla'), (?, 'Curl femoral')`,
-      [EJ_1, EJ_2],
-    );
+    sqlite.run(`INSERT INTO ejercicio (id, nombre) VALUES (?, 'Sentadilla'), (?, 'Curl femoral')`, [EJ_1, EJ_2]);
 
     dbStub = new SqlJsDatabaseStub(sqlite);
     TestBed.configureTestingModule({
@@ -161,7 +158,9 @@ describe('RutinasService y RutinasSyncService (G4)', () => {
       id: RUTINA_1,
       nombre: 'Pierna A',
       dia_semana: 1,
-      ejercicios: [{ id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null }],
+      ejercicios: [
+        { id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null },
+      ],
     });
 
     activarUsuario(USUARIO_B, 'token-b', 2);
@@ -191,10 +190,11 @@ describe('RutinasService y RutinasSyncService (G4)', () => {
       ],
     });
     // Registrar sesión asociada a la rutina
-    sqlite.run(
-      `INSERT INTO sesion (id, usuario_id, rutina_id, inicio) VALUES (?, ?, ?, '2026-12-20T10:00:00.000Z')`,
-      [SESION_1, USUARIO_A, RUTINA_1],
-    );
+    sqlite.run(`INSERT INTO sesion (id, usuario_id, rutina_id, inicio) VALUES (?, ?, ?, '2026-12-20T10:00:00.000Z')`, [
+      SESION_1,
+      USUARIO_A,
+      RUTINA_1,
+    ]);
 
     apiMock.get.mockResolvedValueOnce([]);
     apiMock.put.mockResolvedValueOnce({
@@ -267,7 +267,9 @@ describe('RutinasService y RutinasSyncService (G4)', () => {
       id: RUTINA_1,
       nombre: 'Temporal',
       dia_semana: null,
-      ejercicios: [{ id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null }],
+      ejercicios: [
+        { id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null },
+      ],
     });
     await rutinas.eliminar(RUTINA_1);
 
@@ -282,7 +284,9 @@ describe('RutinasService y RutinasSyncService (G4)', () => {
       id: RUTINA_1,
       nombre: 'Pierna v1',
       dia_semana: 1,
-      ejercicios: [{ id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null }],
+      ejercicios: [
+        { id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null },
+      ],
     });
 
     apiMock.get.mockRejectedValueOnce(new ErrorApi(0, 'Sin conexión'));
@@ -297,7 +301,9 @@ describe('RutinasService y RutinasSyncService (G4)', () => {
         id: RUTINA_1,
         nombre: 'Pierna v2 en vuelo',
         dia_semana: 1,
-        ejercicios: [{ id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 4, notas: null }],
+        ejercicios: [
+          { id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 4, notas: null },
+        ],
       });
       return {
         id: RUTINA_1,
@@ -325,7 +331,9 @@ describe('RutinasService y RutinasSyncService (G4)', () => {
       id: RUTINA_1,
       nombre: 'Local',
       dia_semana: 1,
-      ejercicios: [{ id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null }],
+      ejercicios: [
+        { id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null },
+      ],
     });
 
     const remota: RutinaRemota = {
@@ -366,7 +374,9 @@ describe('RutinasService y RutinasSyncService (G4)', () => {
       id: RUTINA_1,
       nombre: 'De A',
       dia_semana: 1,
-      ejercicios: [{ id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null }],
+      ejercicios: [
+        { id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null },
+      ],
     });
 
     apiMock.get.mockRejectedValueOnce(new ErrorApi(401, 'Sesión expirada'));
@@ -399,7 +409,9 @@ describe('RutinasService y RutinasSyncService (G4)', () => {
       id: RUTINA_1,
       nombre: 'Local conflicto',
       dia_semana: 1,
-      ejercicios: [{ id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null }],
+      ejercicios: [
+        { id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null },
+      ],
     });
 
     const remota: RutinaRemota = {
@@ -444,7 +456,9 @@ describe('RutinasService y RutinasSyncService (G4)', () => {
       id: RUTINA_1,
       nombre: 'Local pendiente de A',
       dia_semana: 1,
-      ejercicios: [{ id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null }],
+      ejercicios: [
+        { id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null },
+      ],
     });
 
     // Descarga en cuenta A contiene versión remota más nueva: no debe pisar el borrador pendiente
@@ -487,7 +501,9 @@ describe('RutinasService y RutinasSyncService (G4)', () => {
       id: RUTINA_1,
       nombre: 'Editada local',
       dia_semana: 1,
-      ejercicios: [{ id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null }],
+      ejercicios: [
+        { id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null },
+      ],
     });
 
     const remotaEliminada: RutinaRemota = {
@@ -521,7 +537,9 @@ describe('RutinasService y RutinasSyncService (G4)', () => {
       id: RUTINA_1,
       nombre: 'Local',
       dia_semana: 1,
-      ejercicios: [{ id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null }],
+      ejercicios: [
+        { id: FILA_1, ejercicio_id: EJ_1, nombre: 'Sentadilla', patron: null, series_objetivo: 3, notas: null },
+      ],
     });
 
     apiMock.get.mockResolvedValueOnce([]);

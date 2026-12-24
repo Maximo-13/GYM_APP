@@ -25,7 +25,8 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 
 ### Comprobación conjunta
 
-- [ ] Instalar la APK nueva con datos de prueba. Verificar el acceso desde el teléfono en la misma Wi-Fi. Editar un perfil sin conexión, reconectar y confirmar el cambio desde otra sesión. Registrar resultados y errores sin publicar datos personales, contraseñas ni tokens.
+- [x] **G4 verificado contra la API real desde dos instalaciones.** Tres contextos aislados sobre Live Reload (`127.0.0.1:8100`), Spring Boot y MySQL de Wamp: creación, edición sin conexión y reconexión, reordenación con UUID estables, conflictos `409` de edición y borrado con resolución, borrado lógico conservando sesiones y aislamiento entre cuentas. Sin fallos funcionales ni errores en la API; se corrigió el lint del espec de G4. Ver detalles en [CAMBIOS_RUTINAS_G4](GitHub/frontend/CAMBIOS_RUTINAS_G4.md#verificación-contra-la-api-real-opencode).
+- [ ] Instalar la APK nueva con datos de prueba en dos teléfonos físicos de la misma Wi-Fi y repetir la comprobación conjunta (incluido el perfil sin conexión y el acceso desde la APK). Registrar resultados y errores sin publicar datos personales, contraseñas ni tokens.
 
 ## Orden de las siguientes entregas
 

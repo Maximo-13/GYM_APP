@@ -106,7 +106,10 @@ export class RutinasService {
     if (nombre.length > MAX_NOMBRE_RUTINA) {
       throw new Error(`El nombre de la rutina no puede superar los ${MAX_NOMBRE_RUTINA} caracteres`);
     }
-    if (rutina.dia_semana !== null && (!Number.isInteger(rutina.dia_semana) || rutina.dia_semana < 1 || rutina.dia_semana > 7)) {
+    if (
+      rutina.dia_semana !== null &&
+      (!Number.isInteger(rutina.dia_semana) || rutina.dia_semana < 1 || rutina.dia_semana > 7)
+    ) {
       throw new Error('El día de la semana debe estar entre 1 y 7');
     }
     if (rutina.ejercicios.length === 0) {
@@ -116,7 +119,10 @@ export class RutinasService {
       throw new Error(`La rutina no puede superar los ${MAX_EJERCICIOS_RUTINA} ejercicios`);
     }
     for (const e of rutina.ejercicios) {
-      if (e.series_objetivo !== null && (!Number.isInteger(e.series_objetivo) || e.series_objetivo < 1 || e.series_objetivo > 10)) {
+      if (
+        e.series_objetivo !== null &&
+        (!Number.isInteger(e.series_objetivo) || e.series_objetivo < 1 || e.series_objetivo > 10)
+      ) {
         throw new Error('Las series objetivo deben estar entre 1 y 10');
       }
       if (e.notas !== null && e.notas.length > MAX_NOTAS_EJERCICIO) {

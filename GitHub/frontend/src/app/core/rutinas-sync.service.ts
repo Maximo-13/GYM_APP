@@ -25,13 +25,7 @@ export interface RutinaRemota {
 }
 
 export type EstadoSyncRutinas =
-  | 'inactivo'
-  | 'sincronizando'
-  | 'ok'
-  | 'sin_conexion'
-  | 'sin_autorizacion'
-  | 'conflicto'
-  | 'error';
+  'inactivo' | 'sincronizando' | 'ok' | 'sin_conexion' | 'sin_autorizacion' | 'conflicto' | 'error';
 
 export interface ConflictoRutina {
   id: string;
@@ -200,7 +194,9 @@ export class RutinasSyncService {
     const remota = JSON.parse(fila.sync_conflicto_json) as RutinaRemota;
     const operacion: 'PUT' | 'DELETE' = fila.deleted_at ? 'DELETE' : 'PUT';
     if (remota.eliminada && operacion === 'PUT') {
-      throw new Error('Esta rutina fue eliminada definitivamente en el servidor. Guarda una copia nueva o acepta la eliminación.');
+      throw new Error(
+        'Esta rutina fue eliminada definitivamente en el servidor. Guarda una copia nueva o acepta la eliminación.',
+      );
     }
     await this.db.ejecutar(
       `UPDATE rutina
@@ -364,8 +360,7 @@ export class RutinasSyncService {
 
     await this.refrescarContadores();
     const totalConflictos = this.conflictos();
-    const estado: EstadoSyncRutinas =
-      totalConflictos > 0 ? 'conflicto' : errores > 0 ? 'error' : 'ok';
+    const estado: EstadoSyncRutinas = totalConflictos > 0 ? 'conflicto' : errores > 0 ? 'error' : 'ok';
     const mensaje =
       totalConflictos > 0
         ? 'Hay rutinas con cambios en conflicto. Revisa qué versión conservar.'
@@ -473,10 +468,7 @@ export class RutinasSyncService {
       return false;
     }
 
-    const remota = await this.api.delete<RutinaRemota>(
-      `/api/rutinas/${fila.id}?version=${fila.version}`,
-      ctx.token,
-    );
+    const remota = await this.api.delete<RutinaRemota>(`/api/rutinas/${fila.id}?version=${fila.version}`, ctx.token);
     if (!this.cuenta.sesionCoincide(ctx)) return false;
 
     const t = ahora();
