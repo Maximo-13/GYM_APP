@@ -1,7 +1,14 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { IonButton, IonContent, IonInput, IonInputPasswordToggle, IonSpinner } from '@ionic/angular';
+import {
+  IonButton,
+  IonContent,
+  IonInput,
+  IonInputPasswordToggle,
+  IonSpinner,
+  type ViewWillEnter,
+} from '@ionic/angular';
 
 import { CuentaService } from '../core/cuenta.service';
 
@@ -12,7 +19,7 @@ import { CuentaService } from '../core/cuenta.service';
   styleUrls: ['cuenta.scss'],
   imports: [FormsModule, RouterLink, IonContent, IonInput, IonInputPasswordToggle, IonButton, IonSpinner],
 })
-export class EntrarPage {
+export class EntrarPage implements ViewWillEnter {
   private readonly cuenta = inject(CuentaService);
   private readonly router = inject(Router);
 
@@ -21,6 +28,12 @@ export class EntrarPage {
   password = '';
   readonly cargando = signal<'correo' | 'google' | null>(null);
   readonly error = signal<string | null>(null);
+
+  ionViewWillEnter(): void {
+    this.email = '';
+    this.password = '';
+    this.error.set(null);
+  }
 
   async entrar(): Promise<void> {
     if (this.cargando()) return;

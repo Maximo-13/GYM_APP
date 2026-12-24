@@ -182,14 +182,18 @@ for (const formato of ['csv', 'xlsx'] as const) {
         await descargada;
         const enCurso = pagina.locator('ion-card.en-curso');
         await expect(enCurso).toBeVisible({ timeout: 15_000 });
-        await expect(pagina.getByRole('heading', { name: 'Espalda', exact: true })).toBeVisible();
+        const reciente = pagina
+          .getByLabel('Entrenamientos recientes', { exact: true })
+          .getByText('Espalda', { exact: true });
+        await expect(reciente).toBeVisible();
         await pagina.route('**/api/**', (route) => route.abort('failed'));
         await enCurso.click();
         await expect(pagina).toHaveURL(`/sesion/${libre.id}`);
         await expect(pagina.locator('app-sesion ion-content')).toContainText(nombreCatalogo);
 
         // El entrenamiento finalizado debe abrir desde SQLite, incluso si la API sigue bloqueada.
-        await pagina.goto(`/sesion/${historica.id}`);
+        await pagina.getByRole('button', { name: 'Inicio', exact: true }).click();
+        await reciente.click();
         await expect(pagina).toHaveURL(`/sesion/${historica.id}`);
         const tabla = pagina.getByRole('table', { name: 'Series de Remo propio' });
         await expect(tabla.getByRole('textbox', { name: 'Descanso', exact: true }).first()).toHaveValue('90.5');

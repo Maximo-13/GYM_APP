@@ -272,9 +272,18 @@ export class SesionPage implements OnInit {
   // -------------------------------------------------------- terminar
   async terminar(): Promise<void> {
     const s = this.sesion();
-    if (!s) return;
-    const completadas = s.ejercicios.flatMap((e) => e.series).filter((x) => x.completada).length;
-    if (completadas === 0) {
+    if (!s || s.fin) return;
+    const series = s.ejercicios.flatMap((e) => e.series);
+    const completadas = series.filter((x) => x.completada).length;
+    const tieneDatos = series.some(
+      (sr) =>
+        sr.peso_kg !== null ||
+        sr.repeticiones !== null ||
+        sr.rir !== null ||
+        sr.notas ||
+        Object.keys(this.valores()[sr.id] ?? {}).length,
+    );
+    if (completadas === 0 && !tieneDatos) {
       if (await this.confirmar('No registraste ninguna serie', '¿Quieres descartar esta sesión?', 'Descartar')) {
         await this.sesiones.descartar(s.id);
         await this.router.navigateByUrl('/inicio', { replaceUrl: true });
@@ -284,13 +293,14 @@ export class SesionPage implements OnInit {
     const r = this.resumen();
     const ok = await this.confirmar(
       '¿Terminar entrenamiento?',
-      `${completadas} series · ${Math.round(this.tonelaje())} kg de volumen. ` +
-        `Superadas ${r.superadas}, mantenidas ${r.mantenidas}, por debajo ${r.porDebajo}.`,
+      completadas === 0
+        ? 'Guardaremos los datos registrados. Las series quedarán sin marcar como hechas.'
+        : `${completadas} series · ${Math.round(this.tonelaje())} kg de volumen. ` +
+            `Superadas ${r.superadas}, mantenidas ${r.mantenidas}, por debajo ${r.porDebajo}.`,
       'Terminar',
     );
     if (!ok) return;
     await this.sesiones.finalizar(s.id);
-    void this.sincronizacion.sincronizar();
     await this.router.navigateByUrl('/inicio', { replaceUrl: true });
   }
 

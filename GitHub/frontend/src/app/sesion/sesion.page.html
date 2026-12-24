@@ -4,9 +4,11 @@
       <ion-back-button defaultHref="/inicio" text="Inicio"></ion-back-button>
     </ion-buttons>
     <ion-title>{{ sesion()?.rutina ?? 'Entrenamiento libre' }}</ion-title>
+    @if (!sesion()?.fin) {
     <ion-buttons slot="end">
       <ion-button strong (click)="terminar()">Terminar</ion-button>
     </ion-buttons>
+    }
   </ion-toolbar>
   @if (sesion()?.tonelaje_anterior; as previo) {
   <ion-toolbar class="volumen">
@@ -150,7 +152,7 @@
   <div class="ion-padding final">
     <ion-button expand="block" fill="outline" (click)="selectorAbierto.set(true)">+ Añadir ejercicio</ion-button>
     <ion-button expand="block" fill="clear" routerLink="/columnas">Columnas personalizadas</ion-button>
-    <ion-button expand="block" (click)="terminar()">Terminar entrenamiento</ion-button>
+    @if (!sesion()?.fin) { <ion-button expand="block" (click)="terminar()">Terminar entrenamiento</ion-button> }
     <ion-button expand="block" fill="clear" color="danger" (click)="descartar()">Descartar sesión</ion-button>
   </div>
   }

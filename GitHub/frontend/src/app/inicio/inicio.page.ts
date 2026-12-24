@@ -16,6 +16,7 @@ import {
   IonList,
   IonTitle,
   IonToolbar,
+  type ViewDidLeave,
   type ViewWillEnter,
 } from '@ionic/angular';
 
@@ -23,7 +24,7 @@ import { type ConflictoDefinicion, DefinicionesSyncService } from '../core/defin
 import { type ConflictoRutina, RutinasSyncService } from '../core/rutinas-sync.service';
 import { DIAS_SEMANA, type RutinaResumen, RutinasService } from '../core/rutinas.service';
 import { type ConflictoSesion, SesionesSyncService } from '../core/sesiones-sync.service';
-import { SesionesService } from '../core/sesiones.service';
+import { type EntrenamientoReciente, SesionesService } from '../core/sesiones.service';
 import { SincronizacionService } from '../core/sincronizacion.service';
 
 /** Inicio: rutinas del usuario, la de hoy primero, y la sesión en curso si la hay. */
@@ -31,6 +32,10 @@ import { SincronizacionService } from '../core/sincronizacion.service';
   selector: 'app-inicio',
   templateUrl: 'inicio.page.html',
   styleUrls: ['inicio.page.scss'],
+  host: {
+    '(window:online)': 'alVolver()',
+    '(document:visibilitychange)': 'alVolver()',
+  },
   imports: [
     DatePipe,
     RouterLink,
@@ -50,7 +55,7 @@ import { SincronizacionService } from '../core/sincronizacion.service';
     IonLabel,
   ],
 })
-export class InicioPage implements ViewWillEnter {
+export class InicioPage implements ViewWillEnter, ViewDidLeave {
   private readonly rutinasService = inject(RutinasService);
   private readonly rutinasSync = inject(RutinasSyncService);
   private readonly sesionesSync = inject(SesionesSyncService);
@@ -61,6 +66,7 @@ export class InicioPage implements ViewWillEnter {
 
   readonly rutinas = signal<RutinaResumen[]>([]);
   readonly enCurso = signal<{ id: string; rutina: string | null; inicio: string } | null>(null);
+  readonly recientes = signal<EntrenamientoReciente[]>([]);
   readonly cargado = signal(false);
   readonly iniciando = signal(false);
   readonly syncEstado = this.rutinasSync.estado;
@@ -82,10 +88,20 @@ export class InicioPage implements ViewWillEnter {
   /** 1 = lunes … 7 = domingo, como en la base de datos. */
   readonly hoy = ((new Date().getDay() + 6) % 7) + 1;
   readonly dias = DIAS_SEMANA;
+  private visible = false;
 
   async ionViewWillEnter(): Promise<void> {
+    this.visible = true;
     await this.cargarLocal();
     void this.sincronizar();
+  }
+
+  ionViewDidLeave(): void {
+    this.visible = false;
+  }
+
+  alVolver(): void {
+    if (this.visible && document.visibilityState === 'visible') void this.sincronizar();
   }
 
   async sincronizar(): Promise<void> {
@@ -138,18 +154,21 @@ export class InicioPage implements ViewWillEnter {
   }
 
   private async cargarLocal(): Promise<void> {
-    const [rutinas, enCurso, conflictosDetalle, , conflictosSesionesDetalle, , conflictosDef] = await Promise.all([
-      this.rutinasService.listar(),
-      this.sesiones.enCurso(),
-      this.rutinasSync.listarConflictos(),
-      this.rutinasSync.refrescarContadores(),
-      this.sesionesSync.listarConflictos(),
-      this.sesionesSync.refrescarContadores(),
-      this.definicionesSync.listarConflictos(),
-      this.definicionesSync.refrescarContadores(),
-    ]);
+    const [rutinas, enCurso, recientes, conflictosDetalle, , conflictosSesionesDetalle, , conflictosDef] =
+      await Promise.all([
+        this.rutinasService.listar(),
+        this.sesiones.enCurso(),
+        this.sesiones.recientes(),
+        this.rutinasSync.listarConflictos(),
+        this.rutinasSync.refrescarContadores(),
+        this.sesionesSync.listarConflictos(),
+        this.sesionesSync.refrescarContadores(),
+        this.definicionesSync.listarConflictos(),
+        this.definicionesSync.refrescarContadores(),
+      ]);
     this.rutinas.set(rutinas);
     this.enCurso.set(enCurso);
+    this.recientes.set(recientes);
     this.conflictosDetalle.set(conflictosDetalle);
     this.conflictosSesionesDetalle.set(conflictosSesionesDetalle);
     this.conflictosDefinicionesDetalle.set(conflictosDef);

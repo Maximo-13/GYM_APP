@@ -42,6 +42,14 @@ export interface Sesion {
   tonelaje_anterior: number | null;
 }
 
+export interface EntrenamientoReciente {
+  id: string;
+  rutina: string | null;
+  fin: string;
+  pendiente: boolean;
+  error: string | null;
+}
+
 const SERIES_POR_DEFECTO = 3;
 
 /** Sesiones de entrenamiento: se guardan serie a serie al instante (RNF-03, RNF-04). */
@@ -66,6 +74,17 @@ export class SesionesService {
       [this.usuarioId],
     );
     return s ?? null;
+  }
+
+  async recientes(): Promise<EntrenamientoReciente[]> {
+    return this.db.consultar<EntrenamientoReciente>(
+      `SELECT s.id, r.nombre AS rutina, s.fin, s.sync_rev > s.sync_ok_rev AS pendiente,
+              s.sync_error AS error
+         FROM sesion s LEFT JOIN rutina r ON r.id = s.rutina_id
+        WHERE s.usuario_id = ? AND s.fin IS NOT NULL AND s.deleted_at IS NULL
+        ORDER BY s.fin DESC, s.id LIMIT 10`,
+      [this.usuarioId],
+    );
   }
 
   /** Empieza una sesión copiando los ejercicios y series objetivo de la rutina (o vacía). */
@@ -287,8 +306,11 @@ export class SesionesService {
 
   async finalizar(sesionId: string): Promise<void> {
     const t = ahora();
-    await this.db.ejecutar('UPDATE sesion SET fin = ?, updated_at = ? WHERE id = ?', [t, t, sesionId]);
-    await this.marcarCambio(sesionId);
+    await this.db.ejecutar(
+      `UPDATE sesion SET fin = ?, updated_at = ?, sync_rev = sync_rev + 1, sync_operacion = 'PUT', sync_error = NULL
+        WHERE id = ? AND usuario_id = ? AND fin IS NULL AND deleted_at IS NULL`,
+      [t, t, sesionId, this.usuarioId],
+    );
   }
 
   /** Descarta una sesión empezada por error (borrado lógico de todo lo que contiene). */

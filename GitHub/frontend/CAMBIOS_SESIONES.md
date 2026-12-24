@@ -62,3 +62,9 @@ Comprobado con Spring Boot en `localhost:8080` + MySQL de Wamp, mediante Live Re
 ## Pruebas pendientes
 
 - Repetir la comprobación en dos teléfonos físicos de la misma Wi-Fi / APK Live (no había dispositivos ADB conectados durante esta verificación) y comprobar el perfil sin conexión y el acceso desde la APK.
+
+## Entrenamientos finalizados entre instalaciones
+
+Entrenar muestra los diez entrenamientos finalizados más recientes desde SQLite. Cada elemento abre los ejercicios y las series de la sesión e indica si tiene cambios pendientes de sincronizar. Al terminar con peso, repeticiones, RIR, notas o valores personalizados, se guarda la sesión aunque ninguna serie esté marcada como hecha. El fin y la revisión pendiente se guardan en la misma operación SQLite, y la pantalla Entrenar reintenta al volver a primer plano o recuperar la conexión.
+
+`e2e/entrenamientos-recientes-real.spec.ts` guarda una rutina y un entrenamiento sin conexión, verifica que la API con Spring Boot y MySQL los reciba al reconectar y abre la sesión desde otra instalación tras cambiar de cuenta y volver a iniciar sesión. La lectura final se hace con la API bloqueada. Queda repetir el recorrido en Android físico con la APK actualizada.

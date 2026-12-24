@@ -175,16 +175,20 @@ export class CuentaService {
   }
 
   private async guardarSesion(res: RespuestaAuth): Promise<void> {
-    const idAnterior = await this.perfil.idLocalPrevio();
+    const { id, nombre, email, nivel, pesoCorporalKg, objetivo, diasPorSemana } = res.usuario;
+    try {
+      const idAnterior = await this.perfil.idLocalPrevio();
+      await this.perfil.establecer({ id, nombre, email, nivel, pesoCorporalKg, objetivo, diasPorSemana });
+      // Lo registrado en el teléfono antes de tener cuenta pasa a esta cuenta.
+      if (idAnterior) await this.perfil.adoptarDatosSinCuenta(idAnterior, id);
+    } catch {
+      throw new Error('La cuenta se verificó, pero este teléfono no pudo abrir el perfil local. Vuelve a intentarlo.');
+    }
+    await Preferences.set({ key: CLAVE_USUARIO, value: JSON.stringify(res.usuario) });
+    await Preferences.set({ key: CLAVE_TOKEN, value: res.token });
     this.sesionEpoch += 1;
     this.token = res.token;
     this.usuario.set(res.usuario);
-    await Preferences.set({ key: CLAVE_TOKEN, value: res.token });
-    await Preferences.set({ key: CLAVE_USUARIO, value: JSON.stringify(res.usuario) });
-    const { id, nombre, email, nivel, pesoCorporalKg, objetivo, diasPorSemana } = res.usuario;
-    await this.perfil.establecer({ id, nombre, email, nivel, pesoCorporalKg, objetivo, diasPorSemana });
-    // Lo registrado en el teléfono antes de tener cuenta pasa a esta cuenta.
-    if (idAnterior) await this.perfil.adoptarDatosSinCuenta(idAnterior, id);
   }
 
   private async tokenDeGoogle(): Promise<string> {

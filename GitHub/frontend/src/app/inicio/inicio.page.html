@@ -145,6 +145,24 @@
     </ion-item>
     }
   </ion-list>
+  } @if (recientes().length > 0) {
+  <h2>Entrenamientos recientes</h2>
+  <ion-list lines="full" aria-label="Entrenamientos recientes">
+    @for (s of recientes(); track s.id) {
+    <ion-item [routerLink]="['/sesion', s.id]" detail>
+      <ion-label>
+        <h3>{{ s.rutina ?? 'Entrenamiento libre' }}</h3>
+        <p>
+          {{ s.fin | date: 'short' }} · {{ s.pendiente ? 'Guardado en este teléfono · Pendiente de sincronizar' :
+          'Sincronizado' }}
+        </p>
+        @if (s.error) {
+        <p>{{ s.error }}</p>
+        }
+      </ion-label>
+    </ion-item>
+    }
+  </ion-list>
   }
 
   <div class="extras">
