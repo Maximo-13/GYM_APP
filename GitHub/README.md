@@ -87,6 +87,10 @@ Para descargar historiales grandes, empieza con `GET /api/sesiones?limite=50` y 
 
 `/api/columnas` sincroniza las definiciones numéricas o de texto de la cuenta. Los valores se editan y recuperan dentro de cada serie mediante la API de sesiones. Consulta el [contrato para OpenCode](COLUMNAS.md).
 
+### Historial y volumen
+
+`GET /api/progreso/ejercicios/{id}/historial` recupera series completadas por ejercicio. `GET /api/progreso/volumen` devuelve tonelaje, repeticiones y series directas y efectivas por músculo para el período solicitado. Consulta el [contrato de progreso](PROGRESO.md).
+
 ### Activar el inicio de sesión con Google
 
 1. En [Google Cloud Console](https://console.cloud.google.com/) crea un proyecto y configura
@@ -183,7 +187,7 @@ npm run catalogo
 
 ## Pendiente
 
-- Temporizador de descanso (RF-12), historial y gráficas (RF-18), columnas personalizadas (RF-10).
+- Temporizador de descanso (RF-12) e integración en la app de historial y gráficas (RF-18) y columnas personalizadas (RF-10).
 - Importar y exportar Excel (RF-27, RF-28).
 - Verificar la integración móvil de rutinas con dos instalaciones. Integrar la API de sesiones y series con la cola de cambios local.
 - Apple (iPhone), más adelante.

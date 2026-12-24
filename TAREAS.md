@@ -52,6 +52,11 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 - [x] **API de columnas personalizadas.** [Contrato para OpenCode](GitHub/COLUMNAS.md) con columnas numéricas o de texto, versiones y borrado lógico. Los valores se guardan por serie en la transacción de la sesión con Spring JDBC y MySQL. Flyway V10. Cuatro pruebas nuevas cubren definiciones, compatibilidad, validación e historial.
 - [ ] **OpenCode. Integrar columnas personalizadas.** Editar definiciones y valores sin conexión, sincronizarlos con el entrenamiento y comprobar la recuperación en otra instalación.
 
+### Codex · Progreso y portabilidad
+
+- [x] **API de historial y volumen por período.** El [contrato para OpenCode](GitHub/PROGRESO.md) describe el historial paginado por ejercicio y los totales y series directas y efectivas por músculo. Tres pruebas nuevas con Spring JDBC y MySQL cubren el cálculo, los límites de período, los borrados, la paginación y el aislamiento.
+- [ ] **OpenCode. Integrar historial y gráficas.** Mostrar el progreso por ejercicio y el volumen por período tras recuperar los entrenamientos sincronizados.
+
 ## Pendientes posteriores
 
 - Antes de uso público, preparar HTTPS, credenciales de despliegue, copias de seguridad, restauración y pruebas de eliminación de datos sincronizados.
