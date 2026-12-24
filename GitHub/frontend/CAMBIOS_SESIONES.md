@@ -47,6 +47,11 @@ Comprobado con Spring Boot en `localhost:8080` + MySQL de Wamp, mediante Live Re
 | B recupera las series sin duplicados | OK (3 filas de 50 kg, mismos UUID en `GET` individual) |
 | B reconstruye la comparativa desde las series sincronizadas y marca «Superado» al superar 50 kg × 10 | OK (`Anterior = 50 kg × 10`) |
 | Otra cuenta: listado completo y paginado vacío, `GET` ajeno `404` y `PUT` con UUID ajeno `409` | OK |
+| Referencia `40 kg × 10`, RIR 2 (3 series completadas) sincronizada desde A | OK (`version=2`) |
+| A sin conexión: series completas e incompletas con RIR, cerrar y reabrir la app sin conexión | OK (sesión y cambios conservados en SQLite; servidor intacto) |
+| Servidor acepta el `PUT` pero A no recibe la respuesta; reintento con el mismo UUID, `version: 0` y payload | OK (una sola sesión en `version=1`, 3 series con UUID únicos, sin incremento de versión) |
+| B con SQLite vacío descarga el historial y reconstruye ejercicio, orden, fechas, peso, reps, RIR y estado | OK (verificado con la API bloqueada, leyendo solo SQLite) |
+| Comparativa en B desde el entrenamiento recuperado frente a la referencia | OK (`Anterior = 40 kg × 10`, «Superado» / «Meta 40 kg × 11») |
 | Errores de página en las tres instalaciones | Ninguno |
 | Regresión G4 (rutinas) repetida tras estos cambios | Todas las comprobaciones pasaron |
 
