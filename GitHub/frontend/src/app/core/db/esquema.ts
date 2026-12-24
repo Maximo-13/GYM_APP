@@ -245,4 +245,19 @@ UPDATE rutina
 CREATE INDEX IF NOT EXISTS idx_rutina_sync ON rutina (usuario_id, sync_operacion);
 `,
   },
+  {
+    version: 3,
+    descripcion: 'sincronizacion de sesiones y series: version, revisiones locales, operacion y conflicto',
+    sql: `
+ALTER TABLE sesion ADD COLUMN version INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sesion ADD COLUMN sync_rev INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE sesion ADD COLUMN sync_ok_rev INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE sesion ADD COLUMN sync_operacion TEXT CHECK (sync_operacion IN ('PUT', 'DELETE'));
+ALTER TABLE sesion ADD COLUMN sync_conflicto_json TEXT;
+ALTER TABLE sesion ADD COLUMN sync_error TEXT;
+UPDATE sesion
+   SET sync_operacion = CASE WHEN deleted_at IS NULL THEN 'PUT' ELSE 'DELETE' END;
+CREATE INDEX IF NOT EXISTS idx_sesion_sync ON sesion (usuario_id, sync_operacion);
+`,
+  },
 ];

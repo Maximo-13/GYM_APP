@@ -18,6 +18,7 @@ import { SelectorEjerciciosComponent } from '../compartido/selector-ejercicios.c
 import { type DatosSerie, type EstadoSerie, compararSerie, metaSerie, textoSerie } from '../core/comparativa';
 import type { EjercicioResumen } from '../core/ejercicios.service';
 import { PerfilService } from '../core/perfil.service';
+import { SesionesSyncService } from '../core/sesiones-sync.service';
 import { type Serie, type Sesion, type SesionEjercicio, SesionesService } from '../core/sesiones.service';
 
 const ETIQUETAS: Record<EstadoSerie, string> = {
@@ -51,6 +52,7 @@ const ETIQUETAS: Record<EstadoSerie, string> = {
 })
 export class SesionPage implements OnInit {
   private readonly sesiones = inject(SesionesService);
+  private readonly sesionesSync = inject(SesionesSyncService);
   private readonly router = inject(Router);
   private readonly alertas = inject(AlertController);
   readonly perfil = inject(PerfilService).perfil;
@@ -82,6 +84,7 @@ export class SesionPage implements OnInit {
   async ngOnInit(): Promise<void> {
     await this.recargar();
     if (!this.sesion()) await this.router.navigateByUrl('/inicio', { replaceUrl: true });
+    void this.sesionesSync.sincronizar();
   }
 
   private async recargar(): Promise<void> {
@@ -228,6 +231,7 @@ export class SesionPage implements OnInit {
     );
     if (!ok) return;
     await this.sesiones.finalizar(s.id);
+    void this.sesionesSync.sincronizar();
     await this.router.navigateByUrl('/inicio', { replaceUrl: true });
   }
 
@@ -240,6 +244,7 @@ export class SesionPage implements OnInit {
       return;
     }
     await this.sesiones.descartar(s.id);
+    void this.sesionesSync.sincronizar();
     await this.router.navigateByUrl('/inicio', { replaceUrl: true });
   }
 

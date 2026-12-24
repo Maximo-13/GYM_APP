@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -20,6 +21,7 @@ import {
 
 import { type ConflictoRutina, RutinasSyncService } from '../core/rutinas-sync.service';
 import { DIAS_SEMANA, type RutinaResumen, RutinasService } from '../core/rutinas.service';
+import { type ConflictoSesion, SesionesSyncService } from '../core/sesiones-sync.service';
 import { SesionesService } from '../core/sesiones.service';
 
 /** Inicio: rutinas del usuario, la de hoy primero, y la sesión en curso si la hay. */
@@ -28,6 +30,7 @@ import { SesionesService } from '../core/sesiones.service';
   templateUrl: 'inicio.page.html',
   styleUrls: ['inicio.page.scss'],
   imports: [
+    DatePipe,
     RouterLink,
     IonHeader,
     IonToolbar,
@@ -48,6 +51,7 @@ import { SesionesService } from '../core/sesiones.service';
 export class InicioPage implements ViewWillEnter {
   private readonly rutinasService = inject(RutinasService);
   private readonly rutinasSync = inject(RutinasSyncService);
+  private readonly sesionesSync = inject(SesionesSyncService);
   private readonly sesiones = inject(SesionesService);
   private readonly router = inject(Router);
 
@@ -60,6 +64,11 @@ export class InicioPage implements ViewWillEnter {
   readonly syncPendientes = this.rutinasSync.pendientes;
   readonly syncConflictos = this.rutinasSync.conflictos;
   readonly conflictosDetalle = signal<ConflictoRutina[]>([]);
+  readonly syncSesionesEstado = this.sesionesSync.estado;
+  readonly syncSesionesMensaje = this.sesionesSync.mensaje;
+  readonly syncSesionesPendientes = this.sesionesSync.pendientes;
+  readonly syncSesionesConflictos = this.sesionesSync.conflictos;
+  readonly conflictosSesionesDetalle = signal<ConflictoSesion[]>([]);
 
   /** 1 = lunes … 7 = domingo, como en la base de datos. */
   readonly hoy = ((new Date().getDay() + 6) % 7) + 1;
@@ -71,7 +80,7 @@ export class InicioPage implements ViewWillEnter {
   }
 
   async sincronizar(): Promise<void> {
-    await this.rutinasSync.sincronizar();
+    await Promise.all([this.rutinasSync.sincronizar(), this.sesionesSync.sincronizar()]);
     await this.cargarLocal();
   }
 
@@ -85,16 +94,34 @@ export class InicioPage implements ViewWillEnter {
     await this.sincronizar();
   }
 
+  async aceptarSesionRemota(id: string): Promise<void> {
+    await this.sesionesSync.aceptarRemota(id);
+    await this.cargarLocal();
+  }
+
+  async sobrescribirSesionConLocal(id: string): Promise<void> {
+    await this.sesionesSync.sobrescribirConLocal(id);
+    await this.sincronizar();
+  }
+
+  async guardarCopiaSesion(id: string): Promise<void> {
+    await this.sesionesSync.guardarCopiaLocal(id);
+    await this.sincronizar();
+  }
+
   private async cargarLocal(): Promise<void> {
-    const [rutinas, enCurso, conflictosDetalle] = await Promise.all([
+    const [rutinas, enCurso, conflictosDetalle, , conflictosSesionesDetalle] = await Promise.all([
       this.rutinasService.listar(),
       this.sesiones.enCurso(),
       this.rutinasSync.listarConflictos(),
       this.rutinasSync.refrescarContadores(),
+      this.sesionesSync.listarConflictos(),
+      this.sesionesSync.refrescarContadores(),
     ]);
     this.rutinas.set(rutinas);
     this.enCurso.set(enCurso);
     this.conflictosDetalle.set(conflictosDetalle);
+    this.conflictosSesionesDetalle.set(conflictosSesionesDetalle);
     this.cargado.set(true);
   }
 

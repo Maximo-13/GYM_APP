@@ -11,6 +11,7 @@ export interface Serie extends DatosSerie {
   numero: number;
   rir: number | null;
   completada: boolean;
+  notas: string | null;
 }
 
 export interface SesionEjercicio {
@@ -21,6 +22,7 @@ export interface SesionEjercicio {
   patron: string | null;
   patron_simple: string | null;
   patron_tecnica: string | null;
+  notas: string | null;
   /** Ya se mostró su acción articular al usuario (RF-06). */
   intro_vista: boolean;
   series: Serie[];
@@ -80,8 +82,10 @@ export class SesionesService {
     const sesionId = nuevoId();
     const set: capSQLiteSet[] = [
       {
-        statement:
-          'INSERT INTO sesion (id, usuario_id, rutina_id, inicio, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        statement: `INSERT INTO sesion
+                      (id, usuario_id, rutina_id, inicio, version, sync_rev, sync_ok_rev, sync_operacion,
+                       created_at, updated_at)
+                    VALUES (?, ?, ?, ?, 0, 1, 0, 'PUT', ?, ?)`,
         values: [sesionId, usuarioId, rutinaId, t, t, t],
       },
     ];
@@ -114,7 +118,7 @@ export class SesionesService {
     const ejercicios = await this.db.consultar<
       Omit<SesionEjercicio, 'series' | 'anteriores' | 'fecha_anterior' | 'intro_vista'> & { intro_vista: number }
     >(
-      `SELECT se.id, se.ejercicio_id, e.nombre, m.nombre AS musculo, p.nombre AS patron,
+      `SELECT se.id, se.ejercicio_id, se.notas, e.nombre, m.nombre AS musculo, p.nombre AS patron,
               p.descripcion_simple AS patron_simple, p.descripcion_tecnica AS patron_tecnica,
               EXISTS (SELECT 1 FROM ejercicio_intro_vista iv
                        WHERE iv.usuario_id = ? AND iv.ejercicio_id = se.ejercicio_id) AS intro_vista
@@ -129,7 +133,7 @@ export class SesionesService {
     const series = await this.db.consultar<
       Omit<Serie, 'completada'> & { completada: number; sesion_ejercicio_id: string }
     >(
-      `SELECT sr.id, sr.sesion_ejercicio_id, sr.numero, sr.peso_kg, sr.repeticiones, sr.rir, sr.completada
+      `SELECT sr.id, sr.sesion_ejercicio_id, sr.numero, sr.peso_kg, sr.repeticiones, sr.rir, sr.completada, sr.notas
          FROM serie sr JOIN sesion_ejercicio se ON se.id = sr.sesion_ejercicio_id
         WHERE se.sesion_id = ? AND sr.deleted_at IS NULL
         ORDER BY sr.numero`,
@@ -202,18 +206,28 @@ export class SesionesService {
 
   async guardarSerie(serie: Serie): Promise<void> {
     await this.db.ejecutar(
-      `UPDATE serie SET peso_kg = ?, repeticiones = ?, rir = ?, completada = ?, updated_at = ? WHERE id = ?`,
-      [serie.peso_kg, serie.repeticiones, serie.rir, serie.completada ? 1 : 0, ahora(), serie.id],
+      `UPDATE serie SET peso_kg = ?, repeticiones = ?, rir = ?, completada = ?, notas = ?, updated_at = ? WHERE id = ?`,
+      [serie.peso_kg, serie.repeticiones, serie.rir, serie.completada ? 1 : 0, serie.notas ?? null, ahora(), serie.id],
     );
+    await this.marcarCambioSerie(serie.id);
   }
 
   async agregarSerie(sesionEjercicioId: string, numero: number): Promise<Serie> {
     const t = ahora();
-    const serie: Serie = { id: nuevoId(), numero, peso_kg: null, repeticiones: null, rir: null, completada: false };
+    const serie: Serie = {
+      id: nuevoId(),
+      numero,
+      peso_kg: null,
+      repeticiones: null,
+      rir: null,
+      completada: false,
+      notas: null,
+    };
     await this.db.ejecutar(
       'INSERT INTO serie (id, sesion_ejercicio_id, numero, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
       [serie.id, sesionEjercicioId, numero, t, t],
     );
+    await this.marcarCambioEjercicio(sesionEjercicioId);
     return serie;
   }
 
@@ -227,11 +241,13 @@ export class SesionesService {
         values: [i + 1, t, s.id, sesionEjercicioId],
       })),
     ]);
+    await this.marcarCambioEjercicio(sesionEjercicioId);
   }
 
   /** Añade un ejercicio al final de la sesión (RF-13). */
   async agregarEjercicio(sesionId: string, ejercicioId: string, orden: number): Promise<void> {
     await this.db.lote(this.sentenciasEjercicio(sesionId, ejercicioId, orden, null, ahora()));
+    await this.marcarCambio(sesionId);
   }
 
   async quitarEjercicio(sesionEjercicioId: string): Promise<void> {
@@ -247,6 +263,7 @@ export class SesionesService {
         values: [t, t, sesionEjercicioId],
       },
     ]);
+    await this.marcarCambioEjercicio(sesionEjercicioId);
   }
 
   /** Guarda el nuevo orden de los ejercicios de la sesión (RF-13). */
@@ -258,6 +275,7 @@ export class SesionesService {
         values: [orden, t, id],
       })),
     );
+    if (idsEnOrden.length > 0) await this.marcarCambioEjercicio(idsEnOrden[0]);
   }
 
   async marcarIntroVista(ejercicioId: string): Promise<void> {
@@ -270,6 +288,7 @@ export class SesionesService {
   async finalizar(sesionId: string): Promise<void> {
     const t = ahora();
     await this.db.ejecutar('UPDATE sesion SET fin = ?, updated_at = ? WHERE id = ?', [t, t, sesionId]);
+    await this.marcarCambio(sesionId);
   }
 
   /** Descarta una sesión empezada por error (borrado lógico de todo lo que contiene). */
@@ -288,6 +307,37 @@ export class SesionesService {
       },
       { statement: 'UPDATE sesion SET deleted_at = ?, updated_at = ? WHERE id = ?', values: [t, t, sesionId] },
     ]);
+    await this.marcarCambio(sesionId, 'DELETE');
+  }
+
+  private async marcarCambio(sesionId: string, operacion: 'PUT' | 'DELETE' = 'PUT'): Promise<void> {
+    await this.db.ejecutar(
+      `UPDATE sesion
+          SET sync_rev = sync_rev + 1, sync_operacion = ?, sync_error = NULL, updated_at = ?
+        WHERE id = ? AND usuario_id = ?`,
+      [operacion, ahora(), sesionId, this.usuarioId],
+    );
+  }
+
+  private async marcarCambioSerie(serieId: string): Promise<void> {
+    await this.db.ejecutar(
+      `UPDATE sesion
+          SET sync_rev = sync_rev + 1, sync_operacion = 'PUT', sync_error = NULL, updated_at = ?
+        WHERE id = (SELECT se.sesion_id FROM serie sr JOIN sesion_ejercicio se ON se.id = sr.sesion_ejercicio_id
+                     WHERE sr.id = ?)
+          AND usuario_id = ? AND deleted_at IS NULL`,
+      [ahora(), serieId, this.usuarioId],
+    );
+  }
+
+  private async marcarCambioEjercicio(sesionEjercicioId: string): Promise<void> {
+    await this.db.ejecutar(
+      `UPDATE sesion
+          SET sync_rev = sync_rev + 1, sync_operacion = 'PUT', sync_error = NULL, updated_at = ?
+        WHERE id = (SELECT sesion_id FROM sesion_ejercicio WHERE id = ?)
+          AND usuario_id = ? AND deleted_at IS NULL`,
+      [ahora(), sesionEjercicioId, this.usuarioId],
+    );
   }
 
   private sentenciasEjercicio(

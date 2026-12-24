@@ -35,13 +35,18 @@
   </div>
 
   @if (syncConflictos() > 0 || syncPendientes() > 0 || syncEstado() === 'sin_conexion' || syncEstado() ===
-  'sin_autorizacion' || syncEstado() === 'error') {
+  'sin_autorizacion' || syncEstado() === 'error' || syncSesionesConflictos() > 0 || syncSesionesPendientes() > 0 ||
+  syncSesionesEstado() === 'sin_conexion' || syncSesionesEstado() === 'sin_autorizacion' || syncSesionesEstado() ===
+  'error') {
   <ion-card class="aviso-sync">
     <ion-card-content>
       <p>
         @if (syncConflictos() > 0) { Tienes {{ syncConflictos() }} rutina(s) con cambios en conflicto. } @else if
-        (syncMensaje()) { {{ syncMensaje() }} } @else { Tienes {{ syncPendientes() }} rutina(s) pendiente(s) de
-        sincronizar. }
+        (syncSesionesConflictos() > 0) { Tienes {{ syncSesionesConflictos() }} entrenamiento(s) con cambios en
+        conflicto. } @else if (syncPendientes() > 0) { Tienes {{ syncPendientes() }} rutina(s) pendiente(s) de
+        sincronizar. } @else if (syncSesionesPendientes() > 0) { Tienes {{ syncSesionesPendientes() }} entrenamiento(s)
+        pendiente(s) de sincronizar. } @else if (syncMensaje()) { {{ syncMensaje() }} } @else if (syncSesionesMensaje())
+        { {{ syncSesionesMensaje() }} }
       </p>
       @for (c of conflictosDetalle(); track c.id) {
       <div style="margin-top: 8px">
@@ -59,8 +64,40 @@
         <ion-button fill="outline" size="small" [routerLink]="['/rutina', c.id]">Resolver conflicto</ion-button>
         }
       </div>
+      } @for (c of conflictosSesionesDetalle(); track c.id) {
+      <div style="margin-top: 8px">
+        <p>
+          <strong>Sesión del {{ c.inicio | date: 'short' }}</strong>
+          @if (c.eliminadaLocal) { · Eliminada localmente (conflicto con servidor) } @else if (c.eliminadaRemota) { ·
+          Eliminada en otro dispositivo }
+        </p>
+        @if (c.eliminadaLocal) {
+        <ion-button fill="outline" size="small" (click)="aceptarSesionRemota(c.id)"
+          >Conservar sesión del servidor</ion-button
+        >
+        <ion-button fill="outline" size="small" color="danger" (click)="sobrescribirSesionConLocal(c.id)"
+          >Confirmar borrado de sesión</ion-button
+        >
+        } @else if (c.eliminadaRemota) {
+        <ion-button fill="outline" size="small" (click)="guardarCopiaSesion(c.id)">Guardar copia de sesión</ion-button>
+        <ion-button fill="outline" size="small" (click)="aceptarSesionRemota(c.id)">Aceptar eliminación</ion-button>
+        } @else {
+        <ion-button fill="outline" size="small" (click)="aceptarSesionRemota(c.id)"
+          >Usar versión del servidor</ion-button
+        >
+        <ion-button fill="outline" size="small" (click)="sobrescribirSesionConLocal(c.id)"
+          >Conservar mis cambios</ion-button
+        >
+        <ion-button fill="outline" size="small" (click)="guardarCopiaSesion(c.id)">Guardar copia nueva</ion-button>
+        }
+      </div>
       }
-      <ion-button fill="clear" size="small" [disabled]="syncEstado() === 'sincronizando'" (click)="sincronizar()">
+      <ion-button
+        fill="clear"
+        size="small"
+        [disabled]="syncEstado() === 'sincronizando' || syncSesionesEstado() === 'sincronizando'"
+        (click)="sincronizar()"
+      >
         Reintentar sincronización
       </ion-button>
     </ion-card-content>
