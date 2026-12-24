@@ -54,7 +54,7 @@ public class SesionService {
                 + " ORDER BY inicio DESC, id ASC LIMIT ?", this::cabecera, parametros.toArray());
         boolean hayMas = cabeceras.size() > limite;
         List<Sesion> sesiones = cabeceras.subList(0, Math.min(cabeceras.size(), limite));
-        cargarFilas(sesiones);
+        cargarFilas(usuario, sesiones);
         Sesion ultima = hayMas ? sesiones.getLast() : null;
         return new Pagina(sesiones, ultima == null ? null : ultima.datos().inicio() + "," + ultima.id());
     }
@@ -91,7 +91,7 @@ public class SesionService {
         var cabeceras = db.query("SELECT * FROM sesion WHERE id=? AND usuario_id=?", this::cabecera,
                 id.toString(), usuario);
         if (cabeceras.isEmpty()) throw new ApiException(HttpStatus.NOT_FOUND, "Sesión no encontrada");
-        cargarFilas(cabeceras);
+        cargarFilas(usuario, cabeceras);
         return cabeceras.getFirst();
     }
 
@@ -106,7 +106,7 @@ public class SesionService {
         return new Sesion(UUID.fromString(rs.getString("id")), rs.getObject("deleted_at") != null, datos);
     }
 
-    private void cargarFilas(List<Sesion> sesiones) {
+    private void cargarFilas(String usuario, List<Sesion> sesiones) {
         Map<String, Sesion> activas = new HashMap<>();
         for (Sesion sesion : sesiones) {
             if (!sesion.eliminada()) activas.put(texto(sesion.id()), sesion);
@@ -115,14 +115,22 @@ public class SesionService {
 
         String sql = """
                 SELECT e.sesion_id, e.id AS fila_id, e.ejercicio_id, e.notas AS fila_notas,
-                       s.id AS serie_id, s.numero, s.peso_kg, s.repeticiones, s.rir, s.completada, s.notas
+                       s.id AS serie_id, s.numero, s.peso_kg, s.repeticiones, s.rir, s.completada, s.notas,
+                       v.columna_id, v.valor_numero, v.valor_texto
                 FROM sesion_ejercicio e
                 LEFT JOIN serie s ON s.sesion_ejercicio_id=e.id AND s.deleted_at IS NULL
+                LEFT JOIN valor_columna v ON v.serie_id=s.id AND EXISTS (
+                    SELECT 1 FROM columna_personalizada c WHERE c.id=v.columna_id AND c.usuario_id=?
+                )
                 WHERE e.deleted_at IS NULL AND e.sesion_id IN (%s)
-                ORDER BY e.sesion_id, e.orden, e.id, s.numero, s.id
+                ORDER BY e.sesion_id, e.orden, e.id, s.numero, s.id, v.columna_id
                 """.formatted(String.join(",", Collections.nCopies(activas.size(), "?")));
+        List<String> parametros = new ArrayList<>();
+        parametros.add(usuario);
+        parametros.addAll(activas.keySet());
         db.query(sql, rs -> {
             Ejercicio ejercicio = null;
+            Serie serie = null;
             while (rs.next()) {
                 UUID fila = UUID.fromString(rs.getString("fila_id"));
                 if (ejercicio == null || !ejercicio.id().equals(fila)) {
@@ -130,15 +138,24 @@ public class SesionService {
                             rs.getString("fila_notas"), new ArrayList<>());
                     activas.get(rs.getString("sesion_id")).datos().ejercicios().add(ejercicio);
                 }
-                String serie = rs.getString("serie_id");
-                if (serie != null) {
-                    ejercicio.series().add(new Serie(UUID.fromString(serie), rs.getInt("numero"),
+                String serieId = rs.getString("serie_id");
+                if (serieId == null) continue;
+                UUID clave = UUID.fromString(serieId);
+                if (serie == null || !serie.id().equals(clave)) {
+                    serie = new Serie(clave, rs.getInt("numero"),
                             rs.getBigDecimal("peso_kg"), rs.getObject("repeticiones", Integer.class),
-                            rs.getObject("rir", Integer.class), rs.getBoolean("completada"), rs.getString("notas")));
+                            rs.getObject("rir", Integer.class), rs.getBoolean("completada"), rs.getString("notas"),
+                            new ArrayList<>());
+                    ejercicio.series().add(serie);
+                }
+                String columnaId = rs.getString("columna_id");
+                if (columnaId != null) {
+                    serie.valoresColumnas().add(new ValorColumna(UUID.fromString(columnaId),
+                            rs.getBigDecimal("valor_numero"), rs.getString("valor_texto")));
                 }
             }
             return null;
-        }, activas.keySet().toArray());
+        }, parametros.toArray());
     }
 
     public Sesion guardar(String usuario, UUID id, Datos datos) {
@@ -149,11 +166,8 @@ public class SesionService {
         if (actual == null && datos.version() != 0) throw conflicto();
         if (actual != null) {
             if (actual.eliminada() || datos.version() > actual.datos().version()) throw conflicto();
-            Datos d = actual.datos();
-            Datos mismoContenido = new Datos(datos.version(), d.rutinaId(), d.inicio(), d.fin(),
-                    d.energia(), d.estres(), d.alimentacion(), d.notas(), d.ejercicios());
-            if (mismoContenido.equals(datos)) return actual;
-            if (!datos.version().equals(d.version())) throw conflicto();
+            if (mismoContenido(actual.datos(), datos)) return actual;
+            if (!datos.version().equals(actual.datos().version())) throw conflicto();
         }
         try {
             if (actual == null) {
@@ -171,6 +185,20 @@ public class SesionService {
         return leer(usuario, id);
     }
 
+    private boolean mismoContenido(Datos actual, Datos solicitud) {
+        Set<UUID> sinValores = new HashSet<>();
+        List<Ejercicio> normalizados = solicitud.ejercicios().stream().map(ejercicio ->
+                ejercicio.conSeries(ejercicio.series().stream().map(serie -> {
+                    if (serie.valoresColumnas() == null) sinValores.add(serie.id());
+                    return serie.ordenarValores();
+                }).toList())).toList();
+        List<Ejercicio> previos = actual.ejercicios().stream().map(ejercicio ->
+                ejercicio.conSeries(ejercicio.series().stream().map(serie ->
+                        sinValores.contains(serie.id()) ? serie.conValores(null) : serie).toList())).toList();
+        return actual.conEjercicios(solicitud.version(), previos)
+                .equals(solicitud.conEjercicios(solicitud.version(), normalizados));
+    }
+
     private void validar(String usuario, Datos datos) {
         if (datos.inicio().getNano() % 1000000 != 0 || (datos.fin() != null &&
                 (datos.fin().isBefore(datos.inicio()) || datos.fin().getNano() % 1000000 != 0))) {
@@ -182,6 +210,7 @@ public class SesionService {
         Set<String> disponibles = new HashSet<>(db.queryForList(
                 "SELECT id FROM ejercicio WHERE usuario_id IS NULL OR usuario_id=?", String.class, usuario));
         Set<UUID> ejercicios = new HashSet<>(), series = new HashSet<>();
+        Map<String, String> tipos = null;
         for (Ejercicio ejercicio : datos.ejercicios()) {
             if (!ejercicios.add(ejercicio.id()) || !disponibles.contains(texto(ejercicio.ejercicioId()))) {
                 throw invalido("Ejercicio repetido o no disponible");
@@ -191,7 +220,35 @@ public class SesionService {
                 if (!series.add(serie.id()) || serie.numero() != numero++) {
                     throw invalido("Series repetidas o numeración no consecutiva desde 1");
                 }
+                if (serie.valoresColumnas() != null && !serie.valoresColumnas().isEmpty()) {
+                    if (tipos == null) tipos = tiposColumnas(usuario);
+                    validarValores(serie.valoresColumnas(), tipos);
+                }
             }
+        }
+    }
+
+    private Map<String, String> tiposColumnas(String usuario) {
+        return db.query("SELECT id, tipo FROM columna_personalizada WHERE usuario_id=?", rs -> {
+            Map<String, String> tipos = new HashMap<>();
+            while (rs.next()) tipos.put(rs.getString("id"), rs.getString("tipo"));
+            return tipos;
+        }, usuario);
+    }
+
+    private void validarValores(List<ValorColumna> valores, Map<String, String> tipos) {
+        Set<UUID> columnas = new HashSet<>();
+        for (ValorColumna valor : valores) {
+            String tipo = tipos.get(texto(valor.columnaId()));
+            if (tipo == null || !columnas.add(valor.columnaId())) {
+                throw invalido("Columna repetida o no disponible");
+            }
+            boolean valido = switch (tipo) {
+                case "NUMERO" -> valor.valorNumero() != null && valor.valorTexto() == null;
+                case "TEXTO" -> valor.valorTexto() != null && valor.valorNumero() == null;
+                default -> false;
+            };
+            if (!valido) throw invalido("El valor no coincide con el tipo de la columna");
         }
     }
 
@@ -229,8 +286,17 @@ public class SesionService {
                 db.update("INSERT INTO serie(id,sesion_ejercicio_id,numero,peso_kg,repeticiones,rir,completada,notas) VALUES(?,?,?,?,?,?,?,?)",
                         id, ejercicio, serie.numero(), serie.pesoKg(), serie.repeticiones(), serie.rir(), serie.completada(), serie.notas());
             }
+            if (serie.valoresColumnas() != null) reemplazarValores(id, serie.valoresColumnas());
         }
         for (String id : previas) db.update("UPDATE serie SET deleted_at=CURRENT_TIMESTAMP(3) WHERE id=? AND sesion_ejercicio_id=? AND deleted_at IS NULL", id, ejercicio);
+    }
+
+    private void reemplazarValores(String serie, List<ValorColumna> valores) {
+        db.update("DELETE FROM valor_columna WHERE serie_id=?", serie);
+        if (valores.isEmpty()) return;
+        db.batchUpdate("INSERT INTO valor_columna(serie_id,columna_id,valor_numero,valor_texto) VALUES(?,?,?,?)",
+                valores.stream().map(valor -> new Object[]{serie, texto(valor.columnaId()),
+                        valor.valorNumero(), valor.valorTexto()}).toList());
     }
 
     public Sesion eliminar(String usuario, UUID id, long version) {

@@ -55,6 +55,8 @@ Respuesta 200 con la estructura `{ "id": "...", "eliminada": false, "datos": { .
 
 Sincroniza los [ejercicios propios](EJERCICIOS.md) antes de las sesiones que los referencian. Se conservan las referencias a ejercicios propios borrados de la misma cuenta.
 
+Cada serie admite `valoresColumnas` para las [columnas personalizadas](COLUMNAS.md). En un PUT, omitir ese campo o enviarlo como `null` conserva los valores existentes. Un array reemplaza los valores y `[]` los borra. Los valores viajan en la misma versión y transacción que la sesión.
+
 ## Reconexión y conflictos
 
 Mantener una cola por cuenta y sesión, junto a la última versión confirmada. Capturar una copia del entrenamiento al enviarlo y confirmar solamente esa revisión local. Un fallo de red se reintenta con los mismos UUID, versión y contenido. Un reintento idéntico devuelve el estado confirmado sin duplicar filas ni aumentar la versión.

@@ -48,7 +48,8 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 ### Codex · Registro flexible
 
 - [x] **API de ejercicios propios.** [Contrato para OpenCode](GitHub/EJERCICIOS.md) con UUID, opción «No sé», versiones, borrado lógico y orden de sincronización con rutinas y sesiones. Spring JDBC y Flyway V9. Las cuatro pruebas nuevas contra MySQL cubren validación, aislamiento, reintentos y referencias tras el borrado.
-- [ ] **Columnas personalizadas.** Definir su contrato y persistencia de valores por serie.
+- [x] **API de columnas personalizadas.** [Contrato para OpenCode](GitHub/COLUMNAS.md) con columnas numéricas o de texto, versiones y borrado lógico. Los valores se guardan por serie en la transacción de la sesión con Spring JDBC y MySQL. Flyway V10. Cuatro pruebas nuevas cubren definiciones, compatibilidad, validación e historial.
+- [ ] **OpenCode. Integrar columnas personalizadas.** Editar definiciones y valores sin conexión, sincronizarlos con el entrenamiento y comprobar la recuperación en otra instalación.
 
 ## Pendientes posteriores
 
