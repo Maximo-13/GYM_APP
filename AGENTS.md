@@ -1,10 +1,12 @@
 # Trabajo compartido en GymApp
 
-Codex se ocupa del backend, MySQL y los contratos. El frontend se reparte por funcionalidad:
+Codex queda en pausa hasta que el usuario indique que vuelve al proyecto. El trabajo activo se reparte entre tres agentes:
 
 - OpenCode retoma en la carpeta original los cambios locales de ejercicios propios y columnas personalizadas. Es responsable de su integración con SQLite y la cola de rutinas y sesiones y de comprobar la recuperación desde otra instalación.
 - Gemini implementa las pantallas de progreso y recuperación sobre `GitHub/PROGRESO.md` y `GitHub/RECUPERACION.md`.
 - AntiGravity implementa el asistente Excel/CSV sobre `GitHub/PORTABILIDAD.md`. La comprobación completa desde dos instalaciones se hace tras integrar ejercicios propios y columnas. Puede coordinar la comprobación de APK en teléfonos físicos si están disponibles.
+
+Si un contrato existente bloquea una integración, AntiGravity diagnostica el problema en Spring Boot o MySQL. Las demás tareas nuevas de backend quedan pendientes.
 
 Mientras OpenCode conserva los cambios locales, Gemini y AntiGravity parten de `origin/main` en carpetas de trabajo y ramas separadas. Cada uno desarrolla en sus archivos. Los cambios en rutas, navegación y `TAREAS.md` se integran de uno en uno para evitar pisar cambios. Consulta el contrato correspondiente antes de cambiar una integración.
 
