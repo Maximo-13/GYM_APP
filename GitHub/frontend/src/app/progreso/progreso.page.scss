@@ -1,0 +1,64 @@
+.panel {
+  max-width: 46rem;
+  margin-inline: auto;
+}
+.filtros,
+.selector {
+  display: grid;
+  gap: 0.5rem;
+}
+.filtros {
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+}
+.filtros ion-button {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+input,
+select {
+  font: inherit;
+  padding: 0.6rem;
+  width: 100%;
+  border: 1px solid var(--ion-color-medium);
+  border-radius: 0.5rem;
+  background: var(--ion-background-color);
+  color: var(--ion-text-color);
+}
+.metricas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+}
+.metricas div {
+  flex: 1 1 7rem;
+}
+dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+section {
+  margin-top: 1.75rem;
+}
+.detalle {
+  border-top: 1px solid var(--ion-color-light-shade);
+  padding: 0.45rem 0;
+}
+.nota {
+  font-size: 0.875rem;
+}
+.grafica {
+  height: 0.45rem;
+  background: var(--ion-color-light-shade);
+  border-radius: 1rem;
+}
+.grafica span {
+  display: block;
+  height: 100%;
+  background: var(--ion-color-primary);
+  border-radius: inherit;
+}
+li {
+  margin-block: 0.4rem;
+}
