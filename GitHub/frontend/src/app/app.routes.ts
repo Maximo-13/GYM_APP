@@ -22,6 +22,11 @@ export const routes: Routes = [
       { path: 'sesion/:id', loadComponent: () => import('./sesion/sesion.page').then((m) => m.SesionPage) },
       { path: 'cuenta', loadComponent: () => import('./cuenta/mi-cuenta.page').then((m) => m.MiCuentaPage) },
       { path: 'patrones', loadComponent: () => import('./patrones/patrones.page').then((m) => m.PatronesPage) },
+      {
+        path: 'progreso/recuperacion/:musculo',
+        loadComponent: () => import('./progreso/recuperacion.page').then((m) => m.RecuperacionPage),
+      },
+      { path: 'progreso', loadComponent: () => import('./progreso/progreso.page').then((m) => m.ProgresoPage) },
       { path: '', redirectTo: 'inicio', pathMatch: 'full' },
     ],
   },
