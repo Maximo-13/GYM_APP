@@ -18,7 +18,7 @@ Arranca en http://localhost:8080. Comprobación rápida: http://localhost:8080/a
 
 No hace falta instalar Maven: `mvnw` (o `mvnw.cmd` en Windows) lo descarga solo.
 En desarrollo usamos MySQL 8.4 de Wamp en el puerto 3306 y la base `gym_app`.
-Flyway aplica las migraciones V1 a V11 al arrancar. La tabla de cuentas es `usuario`.
+Flyway aplica las migraciones V1 a V12 al arrancar. La tabla de cuentas es `usuario`.
 Para comprobar el backend en Windows, ejecuta `./mvnw.cmd test` desde `backend` con JDK 25.
 Las pruebas de cuentas usan transacciones que se revierten al terminar.
 Consulta el [encargo de frontend](../GRAVITY.md) para integrar el registro y el login.
@@ -92,6 +92,10 @@ Para descargar historiales grandes, empieza con `GET /api/sesiones?limite=50` y 
 `GET /api/progreso/ejercicios/{id}/historial` recupera series completadas por ejercicio. `GET /api/progreso/volumen` devuelve tonelaje, repeticiones y series directas y efectivas por músculo para el período solicitado. Consulta el [contrato de progreso](PROGRESO.md).
 
 `GET` y `PUT /api/recuperacion/{musculoId}` permiten consultar y responder un check-in por período. Las preguntas distinguen principiantes de intermedios y avanzados. Consulta el [contrato de recuperación](RECUPERACION.md).
+
+### Importación y exportación de entrenamientos
+
+`GET /api/entrenamientos/exportacion` descarga los entrenamientos en JSON y `PUT /api/entrenamientos/importaciones/{id}` los copia en la cuenta activa con reintentos seguros. El [contrato de portabilidad](PORTABILIDAD.md) describe el archivo y su integración con el asistente Excel/CSV.
 
 ### Activar el inicio de sesión con Google
 
@@ -174,7 +178,7 @@ npm run catalogo
 
 ## Hecho
 
-- Base de datos del servidor en Wamp con MySQL, JPA, Spring JDBC y Flyway (migraciones V1 a V11).
+- Base de datos del servidor en Wamp con MySQL, JPA, Spring JDBC y Flyway (migraciones V1 a V12).
 - Base SQLite en la app, con el mismo catálogo e IDs que el servidor.
 - Crear cuenta e iniciar sesión con correo, guardadas en MySQL; sesión que se mantiene al cerrar la app (RF-01).
 - Nivel elegido al crear la cuenta y editable en Mi cuenta (RF-02).
@@ -190,7 +194,7 @@ npm run catalogo
 ## Pendiente
 
 - Temporizador de descanso (RF-12) e integración en la app de historial y gráficas (RF-18) y columnas personalizadas (RF-10).
-- Importar y exportar Excel (RF-27, RF-28).
+- Integrar importación y exportación de Excel/CSV en la app (RF-27, RF-28).
 - Verificar la integración móvil de rutinas con dos instalaciones. Integrar la API de sesiones y series con la cola de cambios local.
 - Apple (iPhone), más adelante.
 - Textos en archivos de idioma (RNF-13).

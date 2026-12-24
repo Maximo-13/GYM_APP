@@ -2,8 +2,8 @@ package com.gymapp.backend.sesion;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.*;
@@ -30,8 +30,18 @@ public class SesionService {
 
     @Transactional(readOnly=true)
     public List<Sesion> listar(String usuario) {
+        return listar(usuario, false);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Sesion> listarActivas(String usuario) {
+        return listar(usuario, true);
+    }
+
+    private List<Sesion> listar(String usuario, boolean soloActivas) {
         cuenta(usuario, false);
-        return db.queryForList("SELECT id FROM sesion WHERE usuario_id=? ORDER BY inicio DESC,id",
+        String filtro = soloActivas ? " AND deleted_at IS NULL" : "";
+        return db.queryForList("SELECT id FROM sesion WHERE usuario_id=?" + filtro + " ORDER BY inicio DESC,id",
                 String.class, usuario).stream().map(id -> leer(usuario, UUID.fromString(id))).toList();
     }
 
@@ -45,7 +55,7 @@ public class SesionService {
         parametros.add(usuario);
         if (cursor != null) {
             var posicion = Posicion.leer(cursor);
-            Timestamp inicio = fecha(posicion.inicio());
+            LocalDateTime inicio = fecha(posicion.inicio());
             filtro = " AND (inicio < ? OR (inicio = ? AND id > ?))";
             Collections.addAll(parametros, inicio, inicio, texto(posicion.id()));
         }
@@ -97,10 +107,10 @@ public class SesionService {
 
     private Sesion cabecera(ResultSet rs, int fila) throws SQLException {
         String rutina = rs.getString("rutina_id");
-        Timestamp fin = rs.getTimestamp("fin");
+        LocalDateTime fin = rs.getObject("fin", LocalDateTime.class);
         var datos = new Datos(rs.getLong("version"), rutina == null ? null : UUID.fromString(rutina),
-                rs.getTimestamp("inicio").toLocalDateTime().toInstant(ZoneOffset.UTC),
-                fin == null ? null : fin.toLocalDateTime().toInstant(ZoneOffset.UTC),
+                rs.getObject("inicio", LocalDateTime.class).toInstant(ZoneOffset.UTC),
+                fin == null ? null : fin.toInstant(ZoneOffset.UTC),
                 rs.getObject("energia", Integer.class), rs.getObject("estres", Integer.class),
                 rs.getObject("alimentacion", Integer.class), rs.getString("notas"), new ArrayList<>());
         return new Sesion(UUID.fromString(rs.getString("id")), rs.getObject("deleted_at") != null, datos);
@@ -312,8 +322,8 @@ public class SesionService {
     }
 
     private String texto(UUID id) { return id == null ? null : id.toString(); }
-    private Timestamp fecha(Instant valor) {
-        return valor == null ? null : Timestamp.valueOf(java.time.LocalDateTime.ofInstant(valor, java.time.ZoneOffset.UTC));
+    private LocalDateTime fecha(Instant valor) {
+        return valor == null ? null : LocalDateTime.ofInstant(valor, ZoneOffset.UTC);
     }
     private ApiException conflicto() { return new ApiException(HttpStatus.CONFLICT, "Conflicto de versión o identificador de sesión"); }
     private ApiException invalido(String mensaje) { return new ApiException(HttpStatus.BAD_REQUEST, mensaje); }
