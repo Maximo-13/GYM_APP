@@ -1,0 +1,86 @@
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.espacio {
+  margin-top: 12px;
+}
+
+.subtitulo {
+  margin: 16px 0 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.cabecera-origen {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.fila-extra {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.resumen {
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+
+.lista-problemas {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+
+  h4 {
+    margin: 0 0 6px;
+    font-size: 0.9rem;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+}
+
+.errores {
+  border: 1px solid var(--ion-color-danger);
+}
+
+.advertencias {
+  border: 1px solid var(--ion-color-warning);
+}
+
+.estado-error {
+  border-left: 4px solid var(--ion-color-danger);
+}
+
+.estado-aviso {
+  border-left: 4px solid var(--ion-color-warning);
+}
+
+.estado-ok {
+  border-left: 4px solid var(--ion-color-success);
+}
+
+.tabla-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+
+  th,
+  td {
+    padding: 6px 8px;
+    text-align: left;
+    border-bottom: 1px solid var(--ion-color-step-150);
+    white-space: nowrap;
+  }
+}

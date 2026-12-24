@@ -1,0 +1,236 @@
+<ion-header [translucent]="true">
+  <ion-toolbar>
+    <ion-buttons slot="start">
+      <ion-back-button defaultHref="/cuenta"></ion-back-button>
+    </ion-buttons>
+    <ion-title>Importar y exportar</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content [fullscreen]="true" class="ion-padding">
+  @if (error()) {
+  <ion-card class="estado-error" role="alert">
+    <ion-card-content>{{ error() }}</ion-card-content>
+  </ion-card>
+  } @if (pendienteId()) {
+  <ion-card class="estado-aviso">
+    <ion-card-header>
+      <ion-card-subtitle>Operación pendiente</ion-card-subtitle>
+      <ion-card-title>Hay una importación sin confirmar</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <p>
+        Puedes reenviar el mismo paquete con su UUID original sin duplicar datos. Si descartas el reintento, comprueba
+        primero el historial antes de volver a importar ese archivo.
+      </p>
+      <div class="acciones">
+        <ion-button [disabled]="importando()" (click)="reintentarPendiente()">Reintentar envío</ion-button>
+        <ion-button fill="clear" color="medium" [disabled]="importando()" (click)="descartarPendiente()">
+          Descartar
+        </ion-button>
+      </div>
+    </ion-card-content>
+  </ion-card>
+  } @if (resultado(); as res) {
+  <ion-card class="estado-ok">
+    <ion-card-header>
+      <ion-card-subtitle
+        >{{ res.repetida ? 'Confirmada previamente (sin duplicar)' : 'Importación completada' }}</ion-card-subtitle
+      >
+      <ion-card-title>{{ res.sesiones }} sesiones importadas</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <p>
+        Ejercicios propios: {{ res.ejerciciosPropios }} · Columnas: {{ res.columnas }} · Rutinas: {{ res.rutinas }} ·
+        Series: {{ res.series }} · Valores personalizados: {{ res.valoresColumna }}
+      </p>
+    </ion-card-content>
+  </ion-card>
+  }
+
+  <ion-card>
+    <ion-card-header>
+      <ion-card-subtitle>Descarga</ion-card-subtitle>
+      <ion-card-title>Exportar mis entrenamientos</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <p>Descarga tu historial desde el servidor conservando sesiones, series, notas, columnas y rutinas.</p>
+      <div class="acciones">
+        <ion-button fill="outline" [disabled]="!!exportando()" (click)="exportar('xlsx')">
+          @if (exportando() === 'xlsx') { <ion-spinner name="crescent"></ion-spinner> } @else { Excel (.xlsx) }
+        </ion-button>
+        <ion-button fill="outline" [disabled]="!!exportando()" (click)="exportar('csv')">
+          @if (exportando() === 'csv') { <ion-spinner name="crescent"></ion-spinner> } @else { CSV }
+        </ion-button>
+        <ion-button fill="clear" [disabled]="!!exportando()" (click)="exportar('json')">
+          @if (exportando() === 'json') { <ion-spinner name="crescent"></ion-spinner> } @else { JSON }
+        </ion-button>
+      </div>
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card>
+    <ion-card-header>
+      <ion-card-subtitle>Asistente</ion-card-subtitle>
+      <ion-card-title>Importar Excel, CSV o JSON</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <input type="file" accept=".xlsx,.xls,.csv,.tsv,.json" (change)="alElegirArchivo($event)" />
+      @if (cargandoArchivo()) {
+      <p class="espacio"><ion-spinner name="crescent"></ion-spinner> Leyendo archivo...</p>
+      } @if (tabla(); as t) { @if (!paqueteNativo() && t.hojasDisponibles && t.hojasDisponibles.length > 1) {
+      <ion-item class="espacio">
+        <ion-select label="Hoja" [value]="t.hojaSeleccionada" (ionChange)="cambiarHoja($event.detail.value)">
+          @for (h of t.hojasDisponibles; track h) {
+          <ion-select-option [value]="h">{{ h }}</ion-select-option>
+          }
+        </ion-select>
+      </ion-item>
+      } @if (paqueteNativo()) {
+      <p class="espacio">
+        Se detectó un respaldo de GymApp. La importación usa los datos originales del respaldo. Las ediciones en la
+        tabla de consulta no cambian esos datos.
+      </p>
+      } }
+    </ion-card-content>
+  </ion-card>
+
+  @if (mapeo(); as m) {
+  <ion-card>
+    <ion-card-header>
+      <ion-card-subtitle>Paso 1</ion-card-subtitle>
+      <ion-card-title>Relacionar columnas</ion-card-title>
+    </ion-card-header>
+    <ion-card-content>
+      <ion-list lines="full">
+        @for (campo of camposMapeo; track campo.clave) {
+        <ion-item>
+          <ion-select
+            [label]="campo.etiqueta"
+            labelPlacement="stacked"
+            [value]="m[campo.clave] ?? ''"
+            (ionChange)="actualizarCampoMapeo(campo.clave, $event.detail.value || null)"
+          >
+            <ion-select-option value="">(Ignorar)</ion-select-option>
+            @for (cab of tabla()?.cabeceras ?? []; track cab) {
+            <ion-select-option [value]="cab">{{ cab }}</ion-select-option>
+            }
+          </ion-select>
+        </ion-item>
+        }
+      </ion-list>
+
+      @if (m.columnasExtra.length > 0) {
+      <h3 class="subtitulo">Columnas personalizadas detectadas</h3>
+      <ion-list lines="full">
+        @for (extra of m.columnasExtra; track extra.cabecera; let i = $index) {
+        <ion-item>
+          <ion-label>
+            <p class="cabecera-origen">Origen: {{ extra.cabecera }}</p>
+            <ion-input
+              label="Nombre"
+              labelPlacement="stacked"
+              maxlength="50"
+              [ngModel]="extra.nombre"
+              (ngModelChange)="actualizarColumnaExtra(i, { nombre: $event ?? '' })"
+            ></ion-input>
+            <div class="fila-extra">
+              <ion-select
+                label="Tipo"
+                labelPlacement="stacked"
+                [value]="extra.tipo"
+                (ionChange)="actualizarColumnaExtra(i, { tipo: $event.detail.value })"
+              >
+                <ion-select-option value="NUMERO">Número</ion-select-option>
+                <ion-select-option value="TEXTO">Texto</ion-select-option>
+              </ion-select>
+              <ion-input
+                label="Unidad"
+                labelPlacement="stacked"
+                maxlength="20"
+                [ngModel]="extra.unidad ?? ''"
+                (ngModelChange)="actualizarColumnaExtra(i, { unidad: $event || null })"
+              ></ion-input>
+            </div>
+          </ion-label>
+          <ion-button slot="end" fill="clear" color="medium" (click)="quitarColumnaExtra(i)">Quitar</ion-button>
+        </ion-item>
+        }
+      </ion-list>
+      }
+    </ion-card-content>
+  </ion-card>
+  } @if (calculo(); as c) {
+  <ion-card>
+    <ion-card-header>
+      <ion-card-subtitle>Paso 2 · Vista previa y validación</ion-card-subtitle>
+      <ion-card-title
+        >{{ c.validacion.valido ? 'Listo para importar' : 'Corrige los errores antes de importar' }}</ion-card-title
+      >
+    </ion-card-header>
+    <ion-card-content>
+      <p class="resumen">
+        Sesiones: <strong>{{ c.validacion.vistaPrevia.sesiones }}</strong> · Series:
+        <strong>{{ c.validacion.vistaPrevia.series }}</strong> ({{ c.validacion.vistaPrevia.seriesCompletadas }}
+        completadas) · Volumen: <strong>{{ c.validacion.vistaPrevia.volumenTotalKg }} kg</strong> · Rutinas:
+        <strong>{{ c.validacion.vistaPrevia.rutinas }}</strong> · Ejercicios propios:
+        <strong>{{ c.validacion.vistaPrevia.ejerciciosPropios }}</strong> · Columnas:
+        <strong>{{ c.validacion.vistaPrevia.columnas }}</strong> · Valores personalizados:
+        <strong>{{ c.validacion.vistaPrevia.valoresColumna }}</strong>
+      </p>
+
+      @if (c.validacion.errores.length > 0) {
+      <div class="lista-problemas errores" role="alert">
+        <h4>Errores ({{ c.validacion.errores.length }})</h4>
+        <ul>
+          @for (err of c.validacion.errores.slice(0, 15); track $index) {
+          <li><strong>{{ err.ruta }}:</strong> {{ err.mensaje }}</li>
+          }
+        </ul>
+      </div>
+      } @if (c.validacion.advertencias.length > 0) {
+      <div class="lista-problemas advertencias">
+        <h4>Advertencias ({{ c.validacion.advertencias.length }})</h4>
+        <ul>
+          @for (adv of c.validacion.advertencias.slice(0, 10); track $index) {
+          <li><strong>{{ adv.ruta }}:</strong> {{ adv.mensaje }}</li>
+          }
+        </ul>
+      </div>
+      } @if (c.validacion.vistaPrevia.muestraSesiones.length > 0) {
+      <h4 class="subtitulo">Muestra de sesiones</h4>
+      <div class="tabla-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Inicio</th>
+              <th>Rutina</th>
+              <th>Ej.</th>
+              <th>Series</th>
+              <th>Vol. (kg)</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of c.validacion.vistaPrevia.muestraSesiones; track $index) {
+            <tr>
+              <td>{{ s.inicio }}</td>
+              <td>{{ s.rutina ?? 'Libre' }}</td>
+              <td>{{ s.ejercicios }}</td>
+              <td>{{ s.series }}</td>
+              <td>{{ s.volumenKg }}</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      }
+
+      <ion-button class="espacio" expand="block" [disabled]="!puedeImportar()" (click)="importar()">
+        @if (importando()) {
+        <ion-spinner name="crescent"></ion-spinner>
+        } @else { Importar a mi cuenta }
+      </ion-button>
+    </ion-card-content>
+  </ion-card>
+  }
+</ion-content>
