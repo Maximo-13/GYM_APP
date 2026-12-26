@@ -18,7 +18,7 @@ Arranca en http://localhost:8080. Comprobación rápida: http://localhost:8080/a
 
 No hace falta instalar Maven: `mvnw` (o `mvnw.cmd` en Windows) lo descarga solo.
 En desarrollo usamos MySQL 8.4 de Wamp en el puerto 3306 y la base `gym_app`.
-Flyway aplica las migraciones V1 a V12 al arrancar. La tabla de cuentas es `usuario`.
+Flyway aplica las migraciones V1 a V13 al arrancar. La tabla de cuentas es `usuario`.
 
 Consulta el procedimiento de [respaldo y restauración de MySQL](RESPALDO_MYSQL.md).
 Para comprobar el backend en Windows, ejecuta `./mvnw.cmd test` desde `backend` con JDK 25.
@@ -63,6 +63,8 @@ Para guardar solo el peso y borrar el objetivo, envía este cuerpo a `PATCH /api
 PATCH conserva los campos omitidos y acepta `null` para vaciar los opcionales. Rechaza un objeto vacío o campos ajenos al perfil, incluidos `id` y `email`. PUT requiere nombre y nivel y vacía los opcionales omitidos. La app puede seguir usando PUT para guardar el formulario completo.
 
 Spring MVC recibe los cambios. Jakarta Validation comprueba el perfil antes de guardarlo con JPA en la tabla `usuario` de MySQL. Si falla la validación, se devuelve 400 con el campo `mensaje` y se descarta toda la modificación. Una sesión ausente, inválida o de una cuenta eliminada devuelve 401.
+
+`DELETE /api/cuenta` elimina en una transacción los datos asociados a la cuenta en MySQL y conserva una marca anonimizada para bloquear los tokens y reservar el UUID anterior. Consulta el [contrato de eliminación y sincronización](ELIMINACION.md).
 
 ### Sincronización de rutinas (RF-08)
 

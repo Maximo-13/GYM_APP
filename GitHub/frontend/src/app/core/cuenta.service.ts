@@ -6,6 +6,7 @@ import { environment } from '../../environments/environment';
 
 import { ApiService, ErrorApi } from './api.service';
 import { type DatosPerfil, type Nivel, PerfilService } from './perfil.service';
+import { claveImportacionPendiente } from './portabilidad/preferencias';
 
 export interface UsuarioServidor {
   id: string;
@@ -157,8 +158,9 @@ export class CuentaService {
     const id = this.usuario()?.id;
     if (!this.token || !id) return;
     await this.api.delete('/api/cuenta', this.token);
-    await this.perfil.borrarDatosLocales(id);
     await this.cerrarSesion();
+    await this.perfil.borrarDatosLocales(id);
+    await Preferences.remove({ key: claveImportacionPendiente(id) });
   }
 
   async cerrarSesion(): Promise<void> {

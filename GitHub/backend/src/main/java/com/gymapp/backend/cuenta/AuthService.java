@@ -35,14 +35,16 @@ public class AuthService {
     private final TokenService tokens;
     private final GoogleTokenVerifier google;
     private final Validator validator;
+    private final DatosCuenta datosCuenta;
 
     public AuthService(UsuarioRepository usuarios, PasswordEncoder passwords, TokenService tokens,
-            GoogleTokenVerifier google, Validator validator) {
+            GoogleTokenVerifier google, Validator validator, DatosCuenta datosCuenta) {
         this.validator = validator;
         this.usuarios = usuarios;
         this.passwords = passwords;
         this.tokens = tokens;
         this.google = google;
+        this.datosCuenta = datosCuenta;
     }
 
     @Transactional
@@ -88,7 +90,7 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Tu cuenta de Google no tiene un correo verificado");
         }
         String email = normalizar(g.email());
-        Optional<Usuario> porCorreo = usuarios.findByEmailAndDeletedAtIsNull(email);
+        Optional<Usuario> porCorreo = usuarios.buscarCorreoActivoParaEscritura(email);
         if (porCorreo.isPresent()) {
             Usuario u = porCorreo.get();
             u.setGoogleSub(g.sub());
@@ -107,7 +109,7 @@ public class AuthService {
     /** Vincula Google a la cuenta con la que ya se inició sesión. */
     @Transactional
     public UsuarioDto vincularGoogle(String usuarioId, String idToken) {
-        Usuario u = buscar(usuarioId);
+        Usuario u = buscarParaEscritura(usuarioId);
         IdentidadGoogle g = google.verificar(idToken);
         usuarios.findByGoogleSubAndDeletedAtIsNull(g.sub())
                 .filter(otra -> !otra.getId().equals(u.getId()))
@@ -126,12 +128,12 @@ public class AuthService {
     /** Nombre, nivel y datos opcionales: peso, objetivo y días por semana (RF-02, RF-03). */
     @Transactional
     public UsuarioDto actualizarPerfil(String usuarioId, PerfilRequest req) {
-        return aplicarPerfil(buscar(usuarioId), req);
+        return aplicarPerfil(buscarParaEscritura(usuarioId), req);
     }
 
     @Transactional
     public UsuarioDto editarPerfil(String usuarioId, Map<String, Object> cambios) {
-        Usuario u = buscar(usuarioId);
+        Usuario u = buscarParaEscritura(usuarioId);
         PerfilRequest perfil = CambiosPerfil.combinar(u, cambios);
         var errores = validator.validate(perfil);
         if (!errores.isEmpty()) {
@@ -152,7 +154,14 @@ public class AuthService {
     /** Borra la cuenta: deja de poder entrar y sus datos personales se eliminan (RNF-07). */
     @Transactional
     public void borrar(String usuarioId) {
-        buscar(usuarioId).borrar(LocalDateTime.now());
+        Usuario usuario = buscarParaEscritura(usuarioId);
+        datosCuenta.eliminar(usuarioId);
+        usuario.borrar(LocalDateTime.now());
+    }
+
+    private Usuario buscarParaEscritura(String usuarioId) {
+        return usuarios.buscarActivaParaEscritura(usuarioId)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "La cuenta ya no existe"));
     }
 
     private Usuario buscar(String usuarioId) {

@@ -106,9 +106,11 @@ public class Usuario {
         this.nombre = "Cuenta borrada";
         this.passwordHash = null;
         this.googleSub = null;
+        this.nivel = Nivel.PRINCIPIANTE;
         this.pesoCorporalKg = null;
         this.objetivo = null;
         this.diasPorSemana = null;
+        this.idioma = "es";
     }
     public String getIdioma() { return idioma; }
     public LocalDateTime getCreatedAt() { return createdAt; }

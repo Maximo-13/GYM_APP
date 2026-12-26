@@ -6,6 +6,7 @@ import { CuentaService } from '../cuenta.service';
 import { nuevoId } from '../db/util';
 
 import { generarCsvDesdePaquete, generarXlsxDesdePaquete } from './conversor-tabular';
+import { claveImportacionPendiente } from './preferencias';
 import type { CatalogoPortabilidad, PaquetePortabilidad, ResultadoImportacion } from './tipos';
 
 interface ImportacionPendiente {
@@ -14,7 +15,6 @@ interface ImportacionPendiente {
   creadaEn: string;
 }
 
-const PREFIJO_PENDIENTE = 'portabilidad.pendiente.';
 type Contexto = NonNullable<Awaited<ReturnType<CuentaService['contextoSync']>>>;
 
 /**
@@ -65,7 +65,7 @@ export class PortabilidadService {
   }
 
   private async leerPendiente(ctx: Contexto): Promise<ImportacionPendiente | null> {
-    const raw = (await Preferences.get({ key: `${PREFIJO_PENDIENTE}${ctx.usuarioId}` })).value;
+    const raw = (await Preferences.get({ key: claveImportacionPendiente(ctx.usuarioId) })).value;
     if (!raw) return null;
     try {
       return JSON.parse(raw) as ImportacionPendiente;
@@ -77,7 +77,7 @@ export class PortabilidadService {
   async descartarImportacionPendiente(): Promise<void> {
     const ctx = await this.cuenta.contextoSync();
     if (!ctx || this.importando) return;
-    await Preferences.remove({ key: `${PREFIJO_PENDIENTE}${ctx.usuarioId}` });
+    await Preferences.remove({ key: claveImportacionPendiente(ctx.usuarioId) });
   }
 
   /**
@@ -101,7 +101,7 @@ export class PortabilidadService {
 
   private async enviar(ctx: Contexto, pendiente: ImportacionPendiente): Promise<ResultadoImportacion> {
     const { importacionId, paquete } = pendiente;
-    const clave = `${PREFIJO_PENDIENTE}${ctx.usuarioId}`;
+    const clave = claveImportacionPendiente(ctx.usuarioId);
     if (!this.cuenta.sesionCoincide(ctx)) throw new ErrorApi(401, 'La cuenta activa cambió antes de la importación.');
     await Preferences.set({ key: clave, value: JSON.stringify(pendiente) });
     if (!this.cuenta.sesionCoincide(ctx)) throw new ErrorApi(401, 'La cuenta activa cambió antes de la importación.');

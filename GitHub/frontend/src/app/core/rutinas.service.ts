@@ -215,42 +215,22 @@ export class RutinasService {
 
   /**
    * Elimina lógicamente la rutina del usuario actual conservando las sesiones.
-   * Si nunca se envió al servidor (version === 0), se descarta solo en local sin encolar DELETE.
+   * La sincronización confirma si el borrado debe propagarse al servidor.
    */
   async eliminar(id: string): Promise<void> {
     const usuarioId = this.usuarioId;
-    const [existente] = await this.db.consultar<{ version: number; sync_rev: number }>(
-      'SELECT version, sync_rev FROM rutina WHERE id = ? AND usuario_id = ?',
-      [id, usuarioId],
-    );
-    if (!existente) return;
-
     const t = ahora();
-    const nuncaEnviada = existente.version === 0;
-    const sentenciaRutina: capSQLiteSet = nuncaEnviada
-      ? {
-          statement: `UPDATE rutina
-                         SET deleted_at = ?, updated_at = ?,
-                             sync_ok_rev = sync_rev,
-                             sync_operacion = NULL,
-                             sync_conflicto_json = NULL,
-                             sync_error = NULL
-                       WHERE id = ? AND usuario_id = ?`,
-          values: [t, t, id, usuarioId],
-        }
-      : {
-          statement: `UPDATE rutina
+    await this.db.lote([
+      {
+        statement: `UPDATE rutina
                          SET deleted_at = ?, updated_at = ?,
                              sync_rev = sync_rev + 1,
                              sync_operacion = 'DELETE',
                              sync_conflicto_json = NULL,
                              sync_error = NULL
-                       WHERE id = ? AND usuario_id = ?`,
-          values: [t, t, id, usuarioId],
-        };
-
-    await this.db.lote([
-      sentenciaRutina,
+                       WHERE id = ? AND usuario_id = ? AND deleted_at IS NULL`,
+        values: [t, t, id, usuarioId],
+      },
       {
         statement: `UPDATE rutina_ejercicio SET deleted_at = ?, updated_at = ?
                      WHERE rutina_id = ?

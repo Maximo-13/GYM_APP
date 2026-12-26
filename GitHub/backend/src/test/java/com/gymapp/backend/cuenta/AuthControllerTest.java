@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
@@ -42,6 +43,9 @@ class AuthControllerTest {
 
     @Autowired
     UsuarioRepository usuarios;
+
+    @Autowired
+    JdbcTemplate db;
 
     @Autowired
     JwtEncoder encoder;
@@ -291,6 +295,76 @@ class AuthControllerTest {
                 .content(registro("ana@correo.com", "nueva12345")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.usuario.id").value(org.hamcrest.Matchers.not(ID_TELEFONO)));
+    }
+
+    @Test
+    void borraDatosSincronizadosYRechazaLaColaDeLaCuentaAnterior() throws Exception {
+        String token = tokenDeCuentaNueva();
+        String otraRespuesta = mvc.perform(post("/api/auth/registro").contentType(MediaType.APPLICATION_JSON)
+                .content(registro("otra@example.org", "clavePrueba2")))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String otraId = JsonPath.read(otraRespuesta, "$.usuario.id");
+        entityManager.flush();
+
+        String ejercicio = "73000000-0000-4000-8000-000000000001";
+        String columna = "73000000-0000-4000-8000-000000000002";
+        String rutina = "73000000-0000-4000-8000-000000000003";
+        String sesion = "73000000-0000-4000-8000-000000000004";
+        String fila = "73000000-0000-4000-8000-000000000005";
+        String serie = "73000000-0000-4000-8000-000000000006";
+        String musculo = db.queryForObject("SELECT id FROM musculo ORDER BY id LIMIT 1", String.class);
+        db.update("INSERT INTO ejercicio(id, usuario_id, nombre) VALUES (?, ?, 'Propio')", ejercicio, ID_TELEFONO);
+        db.update("INSERT INTO ejercicio_musculo(ejercicio_id, musculo_id, factor) VALUES (?, ?, 1)", ejercicio, musculo);
+        db.update("INSERT INTO ejercicio_intro_vista(usuario_id, ejercicio_id) VALUES (?, ?)", ID_TELEFONO, ejercicio);
+        db.update("INSERT INTO columna_personalizada(id, usuario_id, nombre, tipo) VALUES (?, ?, 'Descanso', 'NUMERO')",
+                columna, ID_TELEFONO);
+        db.update("INSERT INTO rutina(id, usuario_id, nombre) VALUES (?, ?, 'Rutina')", rutina, ID_TELEFONO);
+        db.update("INSERT INTO rutina_ejercicio(id, rutina_id, ejercicio_id) VALUES (UUID(), ?, ?)", rutina, ejercicio);
+        db.update("INSERT INTO sesion(id, usuario_id, rutina_id, inicio) VALUES (?, ?, ?, NOW(3))", sesion, ID_TELEFONO, rutina);
+        db.update("INSERT INTO sesion_ejercicio(id, sesion_id, ejercicio_id) VALUES (?, ?, ?)", fila, sesion, ejercicio);
+        db.update("INSERT INTO serie(id, sesion_ejercicio_id, numero) VALUES (?, ?, 1)", serie, fila);
+        db.update("INSERT INTO valor_columna(serie_id, columna_id, valor_numero) VALUES (?, ?, 90.5)", serie, columna);
+        db.update("INSERT INTO registro_diario(id, usuario_id, fecha) VALUES (UUID(), ?, CURRENT_DATE())", ID_TELEFONO);
+        db.update("""
+                INSERT INTO seguimiento_recuperacion(usuario_id, musculo_id, desde, hasta, recuperacion, ajuste, series_directas)
+                VALUES (?, ?, '2026-01-01', '2026-01-02', 'BUENA', 'MANTENER', 0)
+                """, ID_TELEFONO, musculo);
+        db.update("INSERT INTO importacion_entrenamiento(usuario_id, id, huella) VALUES (?, UUID(), REPEAT('a', 64))", ID_TELEFONO);
+        db.update("INSERT INTO sesion(id, usuario_id, inicio) VALUES (UUID(), ?, NOW(3))", otraId);
+
+        mvc.perform(delete("/api/cuenta").header("Authorization", token)).andExpect(status().isNoContent());
+        entityManager.flush();
+        for (String consulta : java.util.List.of(
+                "SELECT COUNT(*) FROM sesion WHERE usuario_id=?",
+                "SELECT COUNT(*) FROM rutina WHERE usuario_id=?",
+                "SELECT COUNT(*) FROM ejercicio WHERE usuario_id=?",
+                "SELECT COUNT(*) FROM columna_personalizada WHERE usuario_id=?",
+                "SELECT COUNT(*) FROM ejercicio_intro_vista WHERE usuario_id=?",
+                "SELECT COUNT(*) FROM registro_diario WHERE usuario_id=?",
+                "SELECT COUNT(*) FROM seguimiento_recuperacion WHERE usuario_id=?",
+                "SELECT COUNT(*) FROM importacion_entrenamiento WHERE usuario_id=?")) {
+            assertThat(db.queryForObject(consulta, Integer.class, ID_TELEFONO)).as(consulta).isZero();
+        }
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM valor_columna WHERE serie_id=?", Integer.class, serie)).isZero();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM serie WHERE id=?", Integer.class, serie)).isZero();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM sesion_ejercicio WHERE id=?", Integer.class, fila)).isZero();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM rutina_ejercicio WHERE rutina_id=?", Integer.class, rutina)).isZero();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM ejercicio_musculo WHERE ejercicio_id=?", Integer.class, ejercicio)).isZero();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM sesion WHERE usuario_id=?", Integer.class, otraId)).isEqualTo(1);
+
+        for (String recurso : java.util.List.of("sesiones?limite=50", "rutinas", "ejercicios/propios", "columnas",
+                "entrenamientos/exportacion")) {
+            mvc.perform(get("/api/" + recurso).header("Authorization", token)).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(put("/api/sesiones/{id}", sesion).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":0,\"inicio\":\"2026-01-01T10:00:00Z\",\"ejercicios\":[]}"))
+                .andExpect(status().isUnauthorized());
+        String nueva = mvc.perform(post("/api/auth/registro").contentType(MediaType.APPLICATION_JSON)
+                .content(registro("ana@correo.com", "nueva12345")))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        entityManager.flush();
+        mvc.perform(get("/api/sesiones?limite=50").header("Authorization", "Bearer " + JsonPath.read(nueva, "$.token")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.sesiones").isEmpty());
     }
 
     @Test

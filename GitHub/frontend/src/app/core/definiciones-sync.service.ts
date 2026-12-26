@@ -412,11 +412,12 @@ export class DefinicionesSyncService {
         ORDER BY nombre`,
       [ctx.usuarioId],
     );
+    const ejerciciosPorId = new Set(ejerciciosRemotos.map((ejercicio) => ejercicio.id));
     for (const fila of pendientesEj) {
       if (!this.cuenta.sesionCoincide(ctx)) {
         return { estado: 'sin_autorizacion', aplicadas, enviadas, conflictos, errores };
       }
-      const res = await this.enviarFila(ctx, 'ejercicio', fila);
+      const res = await this.enviarFila(ctx, 'ejercicio', fila, ejerciciosPorId.has(fila.id));
       if (res === 'enviada') enviadas += 1;
       else if (res === 'conflicto') conflictos += 1;
       else if (res === 'error') errores += 1;
@@ -433,11 +434,12 @@ export class DefinicionesSyncService {
         ORDER BY orden, id`,
       [ctx.usuarioId],
     );
+    const columnasPorId = new Set(columnasRemotas.map((columna) => columna.id));
     for (const fila of pendientesCol) {
       if (!this.cuenta.sesionCoincide(ctx)) {
         return { estado: 'sin_autorizacion', aplicadas, enviadas, conflictos, errores };
       }
-      const res = await this.enviarFila(ctx, 'columna', fila);
+      const res = await this.enviarFila(ctx, 'columna', fila, columnasPorId.has(fila.id));
       if (res === 'enviada') enviadas += 1;
       else if (res === 'conflicto') conflictos += 1;
       else if (res === 'error') errores += 1;
@@ -466,12 +468,13 @@ export class DefinicionesSyncService {
     ctx: ContextoSync,
     tipo: 'ejercicio' | 'columna',
     fila: FilaEjercicioSync | FilaColumnaSync,
+    existeRemota: boolean,
   ): Promise<'enviada' | 'omitida' | 'conflicto' | 'error' | 'global'> {
     const tabla = tipo === 'ejercicio' ? 'ejercicio' : 'columna_personalizada';
     const ruta = tipo === 'ejercicio' ? `/api/ejercicios/propios/${fila.id}` : `/api/columnas/${fila.id}`;
     try {
       if (fila.sync_operacion === 'DELETE') {
-        if (fila.version === 0) {
+        if (fila.version === 0 && !existeRemota) {
           await this.db.ejecutar(
             `UPDATE ${tabla}
                 SET sync_ok_rev = sync_rev, sync_operacion = NULL, sync_error = NULL, sync_conflicto_json = NULL
@@ -481,7 +484,7 @@ export class DefinicionesSyncService {
           return 'omitida';
         }
         const remota = await this.api.delete<EjercicioPropioRemoto | ColumnaRemota>(
-          `${ruta}?version=${fila.version}`,
+          `${ruta}?version=${fila.version || 1}`,
           ctx.token,
         );
         if (!this.cuenta.sesionCoincide(ctx)) return 'global';

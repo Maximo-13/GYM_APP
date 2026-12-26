@@ -407,6 +407,7 @@ export class SesionesSyncService {
       [ctx.usuarioId],
     );
 
+    const remotasPorId = new Set(remotas.map((sesion) => sesion.id));
     for (const fila of pendientes) {
       if (!this.cuenta.sesionCoincide(ctx)) {
         return { estado: 'sin_autorizacion', aplicadas, enviadas, conflictos, errores };
@@ -414,7 +415,9 @@ export class SesionesSyncService {
 
       try {
         const ok =
-          fila.sync_operacion === 'DELETE' ? await this.enviarBorrado(ctx, fila) : await this.enviarPut(ctx, fila);
+          fila.sync_operacion === 'DELETE'
+            ? await this.enviarBorrado(ctx, fila, remotasPorId.has(fila.id))
+            : await this.enviarPut(ctx, fila);
         if (ok) enviadas += 1;
         else if (fila.sync_operacion !== 'DELETE' || fila.version > 0) errores += 1;
       } catch (e) {
@@ -603,8 +606,8 @@ export class SesionesSyncService {
     return true;
   }
 
-  private async enviarBorrado(ctx: ContextoSync, fila: FilaSesionSync): Promise<boolean> {
-    if (fila.version === 0) {
+  private async enviarBorrado(ctx: ContextoSync, fila: FilaSesionSync, existeRemota: boolean): Promise<boolean> {
+    if (fila.version === 0 && !existeRemota) {
       await this.db.ejecutar(
         `UPDATE sesion
             SET sync_ok_rev = sync_rev, sync_operacion = NULL, sync_error = NULL, sync_conflicto_json = NULL
@@ -615,7 +618,11 @@ export class SesionesSyncService {
     }
 
     const revision = fila.sync_rev;
-    const remota = await this.api.delete<SesionRemota>(`/api/sesiones/${fila.id}?version=${fila.version}`, ctx.token);
+    // El alta pudo confirmarse como v1 aunque se perdiera su respuesta.
+    const remota = await this.api.delete<SesionRemota>(
+      `/api/sesiones/${fila.id}?version=${fila.version || 1}`,
+      ctx.token,
+    );
     if (!this.cuenta.sesionCoincide(ctx)) return false;
 
     const t = ahora();

@@ -71,7 +71,8 @@ El objetivo es poder instalar una APK nueva, registrarse, volver a entrar y guar
 ## Pendientes posteriores
 
 - [x] **Ensayar el respaldo y la restauración de MySQL.** Procedimiento con `mysqldump`, verificación SHA-256 y restauración en un esquema nuevo. Verificado con datos ficticios en MySQL 8.4.7 y Flyway V12. [Procedimiento y evidencia](GitHub/RESPALDO_MYSQL.md).
-- [ ] Antes de uso público, preparar HTTPS, las credenciales de despliegue y la operación de respaldos en el entorno definitivo. Probar la eliminación de datos sincronizados.
+- [x] **Verificar y corregir la eliminación de datos sincronizados.** MySQL 8.4.7 y Flyway V13. Comprobados el borrado de una cuenta sin afectar a otra, el rechazo de la cola del UUID anterior y la recuperación de la marca de borrado desde dos instalaciones de navegador. [Contrato y pruebas](GitHub/ELIMINACION.md).
+- [ ] Antes de uso público, preparar HTTPS, las credenciales de despliegue y la operación de respaldos en el entorno definitivo.
 - Después del flujo funcional, abordar diseño, accesibilidad, idiomas, Google, Apple e iOS.
 - Contexto del entrenamiento, estancamientos, patrones repetidos, hábitos, integraciones de salud, videos educativos y anuncios previos a videos quedan para entregas posteriores.
 - Mantener separado el prototipo local con MediaPipe Pose. El análisis de movimiento queda aplazado.

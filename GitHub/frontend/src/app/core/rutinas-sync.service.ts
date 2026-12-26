@@ -319,6 +319,7 @@ export class RutinasSyncService {
       [ctx.usuarioId],
     );
 
+    const remotasPorId = new Set(remotas.map((rutina) => rutina.id));
     for (const fila of pendientes) {
       if (!this.cuenta.sesionCoincide(ctx)) {
         return { estado: 'sin_autorizacion', aplicadas, enviadas, conflictos, errores };
@@ -326,7 +327,7 @@ export class RutinasSyncService {
 
       try {
         if (fila.sync_operacion === 'DELETE') {
-          const ok = await this.enviarBorrado(ctx, fila);
+          const ok = await this.enviarBorrado(ctx, fila, remotasPorId.has(fila.id));
           if (ok) enviadas += 1;
         } else {
           const ok = await this.enviarPut(ctx, fila);
@@ -457,8 +458,8 @@ export class RutinasSyncService {
     return true;
   }
 
-  private async enviarBorrado(ctx: ContextoSync, fila: FilaRutinaSync): Promise<boolean> {
-    if (fila.version === 0) {
+  private async enviarBorrado(ctx: ContextoSync, fila: FilaRutinaSync, existeRemota: boolean): Promise<boolean> {
+    if (fila.version === 0 && !existeRemota) {
       await this.db.ejecutar(
         `UPDATE rutina
             SET sync_ok_rev = sync_rev, sync_operacion = NULL, sync_error = NULL, sync_conflicto_json = NULL
@@ -468,7 +469,11 @@ export class RutinasSyncService {
       return false;
     }
 
-    const remota = await this.api.delete<RutinaRemota>(`/api/rutinas/${fila.id}?version=${fila.version}`, ctx.token);
+    // El alta pudo confirmarse como v1 aunque se perdiera su respuesta.
+    const remota = await this.api.delete<RutinaRemota>(
+      `/api/rutinas/${fila.id}?version=${fila.version || 1}`,
+      ctx.token,
+    );
     if (!this.cuenta.sesionCoincide(ctx)) return false;
 
     const t = ahora();
